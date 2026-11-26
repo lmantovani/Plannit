@@ -19,6 +19,9 @@ import {
   Check,
   Palette,
   Kanban,
+  Flame,
+  XCircle,
+  Package,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { toast } from 'sonner'
@@ -30,6 +33,9 @@ import UsuariosSistemaPanel, {
 import RoteirosBriefingPanel from './components/RoteirosBriefingPanel'
 import CategoriasProntuarioPanel from './components/CategoriasProntuarioPanel'
 import KanbanFunisPanel from './components/KanbanFunisPanel'
+import TemperaturasOrcamentoPanel from './components/TemperaturasOrcamentoPanel'
+import MotivosPerdaPanel from './components/MotivosPerdaPanel'
+import CategoriasProdutoPanel from './components/CategoriasProdutoPanel'
 import type { RoteiroBriefingItem } from './components/ModalRoteiroBriefing'
 import type { KanbanQuadroCatalogoItem } from '~/lib/constants'
 import { notificarCatalogoAtualizado } from '~/lib/catalogos'
@@ -101,12 +107,51 @@ export type CategoriaProntuarioItem = {
   updatedAt: string | null
 }
 
+export type TemperaturaOrcamentoItem = {
+  id: number
+  nome: string
+  slug: string
+  cor: string
+  probabilidadeFechamentoPct: number
+  prazoFollowupDias: number
+  ordem: number
+  isActive: boolean
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export type MotivoPerdaItem = {
+  id: number
+  nome: string
+  slug: string
+  familia: string
+  exigeConcorrente: boolean
+  ordem: number
+  isActive: boolean
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export type CategoriaProdutoItem = {
+  id: number
+  nome: string
+  slug: string
+  segmentoPadrao: string
+  ordem: number
+  isActive: boolean
+  createdAt: string | null
+  updatedAt: string | null
+}
+
 interface ConfiguracoesPageProps {
   ambientes: AmbienteItem[]
   origens: OrigemItem[]
   campanhas: CampanhaItem[]
   tiposCompromisso?: TipoCompromissoItem[]
   categoriasProntuario?: CategoriaProntuarioItem[]
+  temperaturasOrcamento?: TemperaturaOrcamentoItem[]
+  motivosPerda?: MotivoPerdaItem[]
+  categoriasProduto?: CategoriaProdutoItem[]
   kanbanQuadros?: KanbanQuadroCatalogoItem[]
   roteiros?: RoteiroBriefingItem[]
   podeGerenciarPermissoes?: boolean
@@ -120,6 +165,9 @@ type TabKey =
   | 'ambientes'
   | 'origens'
   | 'campanhas'
+  | 'temperaturas'
+  | 'motivos_perda'
+  | 'categorias_produto'
   | 'tipos_compromisso'
   | 'prontuario'
   | 'roteiros'
@@ -138,6 +186,9 @@ export default function ConfiguracoesPage({
   campanhas = [],
   tiposCompromisso = [],
   categoriasProntuario = [],
+  temperaturasOrcamento = [],
+  motivosPerda = [],
+  categoriasProduto = [],
   kanbanQuadros = [],
   roteiros = [],
   podeGerenciarPermissoes = false,
@@ -154,6 +205,9 @@ export default function ConfiguracoesPage({
         tab === 'ambientes' ||
         tab === 'origens' ||
         tab === 'campanhas' ||
+        tab === 'temperaturas' ||
+        tab === 'motivos_perda' ||
+        tab === 'categorias_produto' ||
         tab === 'tipos_compromisso' ||
         tab === 'prontuario' ||
         tab === 'roteiros' ||
@@ -601,6 +655,75 @@ export default function ConfiguracoesPage({
                 )}
               >
                 {campanhas.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('temperaturas')}
+              className={clsx(
+                'flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all select-none whitespace-nowrap shrink-0 cursor-pointer',
+                activeTab === 'temperaturas'
+                  ? 'bg-primary-600 text-white shadow-xs'
+                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+              )}
+            >
+              <Flame size={15} />
+              <span>Temperaturas</span>
+              <span
+                className={clsx(
+                  'px-1.5 py-0.5 rounded-full text-[10px] font-bold',
+                  activeTab === 'temperaturas'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-stone-200 text-stone-700'
+                )}
+              >
+                {temperaturasOrcamento.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('motivos_perda')}
+              className={clsx(
+                'flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all select-none whitespace-nowrap shrink-0 cursor-pointer',
+                activeTab === 'motivos_perda'
+                  ? 'bg-primary-600 text-white shadow-xs'
+                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+              )}
+            >
+              <XCircle size={15} />
+              <span>Motivos de Perda</span>
+              <span
+                className={clsx(
+                  'px-1.5 py-0.5 rounded-full text-[10px] font-bold',
+                  activeTab === 'motivos_perda'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-stone-200 text-stone-700'
+                )}
+              >
+                {motivosPerda.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('categorias_produto')}
+              className={clsx(
+                'flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all select-none whitespace-nowrap shrink-0 cursor-pointer',
+                activeTab === 'categorias_produto'
+                  ? 'bg-primary-600 text-white shadow-xs'
+                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+              )}
+            >
+              <Package size={15} />
+              <span>Categorias de Produto</span>
+              <span
+                className={clsx(
+                  'px-1.5 py-0.5 rounded-full text-[10px] font-bold',
+                  activeTab === 'categorias_produto'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-stone-200 text-stone-700'
+                )}
+              >
+                {categoriasProduto.length}
               </span>
             </button>
 
@@ -1199,6 +1322,33 @@ export default function ConfiguracoesPage({
         {activeTab === 'prontuario' && (
           <CategoriasProntuarioPanel
             categorias={categoriasProntuario}
+            podeGerenciar={true}
+            notifyCatalogoUpdate={notifyCatalogoUpdate}
+          />
+        )}
+
+        {/* TAB: TEMPERATURAS DE ORÇAMENTO */}
+        {activeTab === 'temperaturas' && (
+          <TemperaturasOrcamentoPanel
+            temperaturas={temperaturasOrcamento}
+            podeGerenciar={true}
+            notifyCatalogoUpdate={notifyCatalogoUpdate}
+          />
+        )}
+
+        {/* TAB: MOTIVOS DE PERDA / DESCARTE */}
+        {activeTab === 'motivos_perda' && (
+          <MotivosPerdaPanel
+            motivos={motivosPerda}
+            podeGerenciar={true}
+            notifyCatalogoUpdate={notifyCatalogoUpdate}
+          />
+        )}
+
+        {/* TAB: CATEGORIAS DE PRODUTO (SHOWROOM) */}
+        {activeTab === 'categorias_produto' && (
+          <CategoriasProdutoPanel
+            categorias={categoriasProduto}
             podeGerenciar={true}
             notifyCatalogoUpdate={notifyCatalogoUpdate}
           />

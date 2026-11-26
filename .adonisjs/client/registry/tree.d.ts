@@ -193,6 +193,24 @@ export interface ApiDefinition {
       toggle: typeof routes['configuracoes.categorias_prontuario.toggle']
       destroy: typeof routes['configuracoes.categorias_prontuario.destroy']
     }
+    temperaturasOrcamento: {
+      store: typeof routes['configuracoes.temperaturas_orcamento.store']
+      update: typeof routes['configuracoes.temperaturas_orcamento.update']
+      toggle: typeof routes['configuracoes.temperaturas_orcamento.toggle']
+      destroy: typeof routes['configuracoes.temperaturas_orcamento.destroy']
+    }
+    motivosPerda: {
+      store: typeof routes['configuracoes.motivos_perda.store']
+      update: typeof routes['configuracoes.motivos_perda.update']
+      toggle: typeof routes['configuracoes.motivos_perda.toggle']
+      destroy: typeof routes['configuracoes.motivos_perda.destroy']
+    }
+    categoriasProduto: {
+      store: typeof routes['configuracoes.categorias_produto.store']
+      update: typeof routes['configuracoes.categorias_produto.update']
+      toggle: typeof routes['configuracoes.categorias_produto.toggle']
+      destroy: typeof routes['configuracoes.categorias_produto.destroy']
+    }
     kanbanQuadros: {
       store: typeof routes['configuracoes.kanban_quadros.store']
       update: typeof routes['configuracoes.kanban_quadros.update']

@@ -274,6 +274,27 @@ export class CargoSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CategoriasProdutoCatalogoSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'isActive', 'nome', 'ordem', 'segmentoPadrao', 'slug', 'updatedAt'] as const
+  $columns = CategoriasProdutoCatalogoSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare nome: string
+  @column()
+  declare ordem: number
+  @column()
+  declare segmentoPadrao: string
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class CategoriasProntuarioCatalogoSchema extends BaseModel {
   static $columns = ['cor', 'createdAt', 'icone', 'id', 'isActive', 'nome', 'ordem', 'slug', 'updatedAt'] as const
   $columns = CategoriasProntuarioCatalogoSchema.$columns
@@ -974,6 +995,29 @@ export class MetasVisitasConsultorSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class MotivosPerdaCatalogoSchema extends BaseModel {
+  static $columns = ['createdAt', 'exigeConcorrente', 'familia', 'id', 'isActive', 'nome', 'ordem', 'slug', 'updatedAt'] as const
+  $columns = MotivosPerdaCatalogoSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare exigeConcorrente: boolean
+  @column()
+  declare familia: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare nome: string
+  @column()
+  declare ordem: number
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class OrigensLeadCatalogoSchema extends BaseModel {
   static $columns = ['createdAt', 'id', 'isActive', 'nome', 'slug', 'updatedAt'] as const
   $columns = OrigensLeadCatalogoSchema.$columns
@@ -1203,6 +1247,31 @@ export class RoteirosBriefingSchema extends BaseModel {
   declare titulo: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
+}
+
+export class TemperaturasOrcamentoCatalogoSchema extends BaseModel {
+  static $columns = ['cor', 'createdAt', 'id', 'isActive', 'nome', 'ordem', 'prazoFollowupDias', 'probabilidadeFechamentoPct', 'slug', 'updatedAt'] as const
+  $columns = TemperaturasOrcamentoCatalogoSchema.$columns
+  @column()
+  declare cor: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare nome: string
+  @column()
+  declare ordem: number
+  @column()
+  declare prazoFollowupDias: number
+  @column()
+  declare probabilidadeFechamentoPct: number
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
 }
 
 export class TiposCompromissoCatalogoSchema extends BaseModel {

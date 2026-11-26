@@ -207,6 +207,24 @@ router
         router.patch('configuracoes/categorias-prontuario/:id/toggle', [controllers.Configuracoes, 'toggleCategoriaProntuario']).as('configuracoes.categorias_prontuario.toggle')
         router.delete('configuracoes/categorias-prontuario/:id', [controllers.Configuracoes, 'destroyCategoriaProntuario']).as('configuracoes.categorias_prontuario.destroy')
 
+        // Temperaturas de Orçamento
+        router.post('configuracoes/temperaturas-orcamento', [controllers.Configuracoes, 'storeTemperaturaOrcamento']).as('configuracoes.temperaturas_orcamento.store')
+        router.put('configuracoes/temperaturas-orcamento/:id', [controllers.Configuracoes, 'updateTemperaturaOrcamento']).as('configuracoes.temperaturas_orcamento.update')
+        router.patch('configuracoes/temperaturas-orcamento/:id/toggle', [controllers.Configuracoes, 'toggleTemperaturaOrcamento']).as('configuracoes.temperaturas_orcamento.toggle')
+        router.delete('configuracoes/temperaturas-orcamento/:id', [controllers.Configuracoes, 'destroyTemperaturaOrcamento']).as('configuracoes.temperaturas_orcamento.destroy')
+
+        // Motivos de Perda / Descarte
+        router.post('configuracoes/motivos-perda', [controllers.Configuracoes, 'storeMotivoPerda']).as('configuracoes.motivos_perda.store')
+        router.put('configuracoes/motivos-perda/:id', [controllers.Configuracoes, 'updateMotivoPerda']).as('configuracoes.motivos_perda.update')
+        router.patch('configuracoes/motivos-perda/:id/toggle', [controllers.Configuracoes, 'toggleMotivoPerda']).as('configuracoes.motivos_perda.toggle')
+        router.delete('configuracoes/motivos-perda/:id', [controllers.Configuracoes, 'destroyMotivoPerda']).as('configuracoes.motivos_perda.destroy')
+
+        // Categorias de Produto (Showroom / Soltos / Planejados)
+        router.post('configuracoes/categorias-produto', [controllers.Configuracoes, 'storeCategoriaProduto']).as('configuracoes.categorias_produto.store')
+        router.put('configuracoes/categorias-produto/:id', [controllers.Configuracoes, 'updateCategoriaProduto']).as('configuracoes.categorias_produto.update')
+        router.patch('configuracoes/categorias-produto/:id/toggle', [controllers.Configuracoes, 'toggleCategoriaProduto']).as('configuracoes.categorias_produto.toggle')
+        router.delete('configuracoes/categorias-produto/:id', [controllers.Configuracoes, 'destroyCategoriaProduto']).as('configuracoes.categorias_produto.destroy')
+
         // Quadros & Etapas do Kanban (CRM / Funis)
         router.post('configuracoes/kanban-quadros', [controllers.Configuracoes, 'storeKanbanQuadro']).as('configuracoes.kanban_quadros.store')
         router.put('configuracoes/kanban-quadros/:id', [controllers.Configuracoes, 'updateKanbanQuadro']).as('configuracoes.kanban_quadros.update')

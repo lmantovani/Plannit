@@ -1471,6 +1471,150 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['destroyCategoriaProntuario']>>>
     }
   }
+  'configuracoes.temperaturas_orcamento.store': {
+    methods: ["POST"]
+    pattern: '/configuracoes/temperaturas-orcamento'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/configuracao').createTemperaturaOrcamentoValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/configuracao').createTemperaturaOrcamentoValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['storeTemperaturaOrcamento']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['storeTemperaturaOrcamento']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'configuracoes.temperaturas_orcamento.update': {
+    methods: ["PUT"]
+    pattern: '/configuracoes/temperaturas-orcamento/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/configuracao').updateTemperaturaOrcamentoValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/configuracao').updateTemperaturaOrcamentoValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['updateTemperaturaOrcamento']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['updateTemperaturaOrcamento']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'configuracoes.temperaturas_orcamento.toggle': {
+    methods: ["PATCH"]
+    pattern: '/configuracoes/temperaturas-orcamento/:id/toggle'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['toggleTemperaturaOrcamento']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['toggleTemperaturaOrcamento']>>>
+    }
+  }
+  'configuracoes.temperaturas_orcamento.destroy': {
+    methods: ["DELETE"]
+    pattern: '/configuracoes/temperaturas-orcamento/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['destroyTemperaturaOrcamento']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['destroyTemperaturaOrcamento']>>>
+    }
+  }
+  'configuracoes.motivos_perda.store': {
+    methods: ["POST"]
+    pattern: '/configuracoes/motivos-perda'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/configuracao').createMotivoPerdaValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/configuracao').createMotivoPerdaValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['storeMotivoPerda']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['storeMotivoPerda']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'configuracoes.motivos_perda.update': {
+    methods: ["PUT"]
+    pattern: '/configuracoes/motivos-perda/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/configuracao').updateMotivoPerdaValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/configuracao').updateMotivoPerdaValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['updateMotivoPerda']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['updateMotivoPerda']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'configuracoes.motivos_perda.toggle': {
+    methods: ["PATCH"]
+    pattern: '/configuracoes/motivos-perda/:id/toggle'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['toggleMotivoPerda']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['toggleMotivoPerda']>>>
+    }
+  }
+  'configuracoes.motivos_perda.destroy': {
+    methods: ["DELETE"]
+    pattern: '/configuracoes/motivos-perda/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['destroyMotivoPerda']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['destroyMotivoPerda']>>>
+    }
+  }
+  'configuracoes.categorias_produto.store': {
+    methods: ["POST"]
+    pattern: '/configuracoes/categorias-produto'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/configuracao').createCategoriaProdutoValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/configuracao').createCategoriaProdutoValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['storeCategoriaProduto']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['storeCategoriaProduto']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'configuracoes.categorias_produto.update': {
+    methods: ["PUT"]
+    pattern: '/configuracoes/categorias-produto/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/configuracao').updateCategoriaProdutoValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/configuracao').updateCategoriaProdutoValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['updateCategoriaProduto']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['updateCategoriaProduto']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'configuracoes.categorias_produto.toggle': {
+    methods: ["PATCH"]
+    pattern: '/configuracoes/categorias-produto/:id/toggle'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['toggleCategoriaProduto']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['toggleCategoriaProduto']>>>
+    }
+  }
+  'configuracoes.categorias_produto.destroy': {
+    methods: ["DELETE"]
+    pattern: '/configuracoes/categorias-produto/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['destroyCategoriaProduto']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/configuracoes_controller').default['destroyCategoriaProduto']>>>
+    }
+  }
   'configuracoes.kanban_quadros.store': {
     methods: ["POST"]
     pattern: '/configuracoes/kanban-quadros'

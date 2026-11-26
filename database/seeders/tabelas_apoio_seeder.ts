@@ -27,19 +27,30 @@ export default class TabelasApoioSeeder extends BaseSeeder {
       await db.table('ambientes_catalogo').multiInsert(ambientesPadrao)
     }
 
-    // 2. Origens Padrão
-    const countOrigens = await db.from('origens_lead_catalogo').count('* as total')
-    if (Number(countOrigens[0]?.total || 0) === 0) {
-      const origensPadrao = [
-        { nome: 'Instagram', slug: 'instagram', is_active: true, created_at: now, updated_at: now },
-        { nome: 'Indicação', slug: 'indicacao', is_active: true, created_at: now, updated_at: now },
-        { nome: 'Site / Google', slug: 'site_google', is_active: true, created_at: now, updated_at: now },
-        { nome: 'Construtora', slug: 'construtora', is_active: true, created_at: now, updated_at: now },
-        { nome: 'Showroom', slug: 'showroom', is_active: true, created_at: now, updated_at: now },
-        { nome: 'Especificador', slug: 'arquiteto', is_active: true, created_at: now, updated_at: now },
-        { nome: 'Outro', slug: 'outro', is_active: true, created_at: now, updated_at: now },
-      ]
-      await db.table('origens_lead_catalogo').multiInsert(origensPadrao)
+    // 2. Origens Padrão (garante cada slug de forma idempotente sem alterar existentes)
+    const origensPadrao = [
+      { nome: 'Instagram', slug: 'instagram' },
+      { nome: 'WhatsApp', slug: 'whatsapp' },
+      { nome: 'E-mail', slug: 'email' },
+      { nome: 'Captação', slug: 'captacao' },
+      { nome: 'Indicação', slug: 'indicacao' },
+      { nome: 'Site / Google', slug: 'site_google' },
+      { nome: 'Construtora', slug: 'construtora' },
+      { nome: 'Showroom', slug: 'showroom' },
+      { nome: 'Especificador', slug: 'arquiteto' },
+      { nome: 'Outro', slug: 'outro' },
+    ]
+    for (const orig of origensPadrao) {
+      const existe = await db.from('origens_lead_catalogo').where('slug', orig.slug).first()
+      if (!existe) {
+        await db.table('origens_lead_catalogo').insert({
+          nome: orig.nome,
+          slug: orig.slug,
+          is_active: true,
+          created_at: now,
+          updated_at: now,
+        })
+      }
     }
 
     // 3. Campanhas Padrão
@@ -212,6 +223,170 @@ export default class TabelasApoioSeeder extends BaseSeeder {
             updated_at: now,
           })
         }
+      }
+    }
+
+    // 7. Temperaturas de Orçamento Padrão
+    const temperaturasPadrao = [
+      {
+        nome: 'Quente',
+        slug: 'quente',
+        cor: '#DC2626',
+        probabilidade_fechamento_pct: 80,
+        prazo_followup_dias: 3,
+        ordem: 10,
+      },
+      {
+        nome: 'Morno',
+        slug: 'morno',
+        cor: '#F59E0B',
+        probabilidade_fechamento_pct: 30,
+        prazo_followup_dias: 10,
+        ordem: 20,
+      },
+      {
+        nome: 'Frio',
+        slug: 'frio',
+        cor: '#3B82F6',
+        probabilidade_fechamento_pct: 5,
+        prazo_followup_dias: 21,
+        ordem: 30,
+      },
+    ]
+    for (const item of temperaturasPadrao) {
+      const existe = await db
+        .from('temperaturas_orcamento_catalogo')
+        .where('slug', item.slug)
+        .first()
+      if (!existe) {
+        await db.table('temperaturas_orcamento_catalogo').insert({
+          ...item,
+          is_active: true,
+          created_at: now,
+          updated_at: now,
+        })
+      }
+    }
+
+    // 8. Motivos de Perda / Descarte Padrão
+    const motivosPerdaPadrao = [
+      { nome: 'Preço', slug: 'preco', familia: 'ambos', exige_concorrente: false, ordem: 10 },
+      {
+        nome: 'Concorrente (Soltos)',
+        slug: 'concorrente_soltos',
+        familia: 'com_orcamento',
+        exige_concorrente: true,
+        ordem: 20,
+      },
+      {
+        nome: 'Concorrente (Planejados)',
+        slug: 'concorrente_planejados',
+        familia: 'com_orcamento',
+        exige_concorrente: true,
+        ordem: 30,
+      },
+      { nome: 'Prazo', slug: 'prazo', familia: 'ambos', exige_concorrente: false, ordem: 40 },
+      {
+        nome: 'Influência do Arquiteto',
+        slug: 'influencia_arquiteto',
+        familia: 'com_orcamento',
+        exige_concorrente: false,
+        ordem: 50,
+      },
+      {
+        nome: 'Condição de Pagamento',
+        slug: 'condicao_pagamento',
+        familia: 'com_orcamento',
+        exige_concorrente: false,
+        ordem: 60,
+      },
+      {
+        nome: 'Desistência / Sem retorno',
+        slug: 'desistencia_sem_retorno',
+        familia: 'ambos',
+        exige_concorrente: false,
+        ordem: 70,
+      },
+      {
+        nome: 'Produto não comercializado',
+        slug: 'produto_nao_comercializado',
+        familia: 'sem_orcamento',
+        exige_concorrente: false,
+        ordem: 80,
+      },
+      {
+        nome: 'Apenas conhecendo a loja',
+        slug: 'apenas_conhecendo',
+        familia: 'sem_orcamento',
+        exige_concorrente: false,
+        ordem: 90,
+      },
+      { nome: 'Outro', slug: 'outro', familia: 'ambos', exige_concorrente: false, ordem: 100 },
+    ]
+    for (const item of motivosPerdaPadrao) {
+      const existe = await db.from('motivos_perda_catalogo').where('slug', item.slug).first()
+      if (!existe) {
+        await db.table('motivos_perda_catalogo').insert({
+          ...item,
+          is_active: true,
+          created_at: now,
+          updated_at: now,
+        })
+      }
+    }
+
+    // 9. Categorias de Produto Padrão (Showroom / Soltos / Planejados)
+    const categoriasProdutoPadrao = [
+      { nome: 'Sofá', slug: 'sofa', segmento_padrao: 'moveis_soltos', ordem: 10 },
+      { nome: 'Mesa de Jantar', slug: 'mesa_jantar', segmento_padrao: 'moveis_soltos', ordem: 20 },
+      {
+        nome: 'Cadeira / Poltrona',
+        slug: 'cadeira_poltrona',
+        segmento_padrao: 'moveis_soltos',
+        ordem: 30,
+      },
+      {
+        nome: 'Aparador / Buffet',
+        slug: 'aparador_buffet',
+        segmento_padrao: 'moveis_soltos',
+        ordem: 40,
+      },
+      {
+        nome: 'Cama / Cabeceira',
+        slug: 'cama_cabeceira',
+        segmento_padrao: 'moveis_soltos',
+        ordem: 50,
+      },
+      {
+        nome: 'Berço / Infantil',
+        slug: 'berco_infantil',
+        segmento_padrao: 'moveis_soltos',
+        ordem: 60,
+      },
+      { nome: 'Área Externa', slug: 'area_externa', segmento_padrao: 'moveis_soltos', ordem: 70 },
+      {
+        nome: 'Decoração / Complementos',
+        slug: 'decoracao_complementos',
+        segmento_padrao: 'moveis_soltos',
+        ordem: 80,
+      },
+      {
+        nome: 'Móveis Planejados (Sob Medida)',
+        slug: 'moveis_planejados_sob_medida',
+        segmento_padrao: 'moveis_planejados',
+        ordem: 90,
+      },
+      { nome: 'Outro', slug: 'outro', segmento_padrao: 'ambos', ordem: 100 },
+    ]
+    for (const item of categoriasProdutoPadrao) {
+      const existe = await db.from('categorias_produto_catalogo').where('slug', item.slug).first()
+      if (!existe) {
+        await db.table('categorias_produto_catalogo').insert({
+          ...item,
+          is_active: true,
+          created_at: now,
+          updated_at: now,
+        })
       }
     }
   }
