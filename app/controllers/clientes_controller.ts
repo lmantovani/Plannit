@@ -5,8 +5,10 @@ import Cliente from '#models/cliente'
 import EnderecoCliente from '#models/endereco_cliente'
 import ProntuarioCliente from '#models/prontuario_cliente'
 import CategoriaProntuarioCatalogo from '#models/categoria_prontuario_catalogo'
+import CategoriaProdutoCatalogo from '#models/categoria_produto_catalogo'
+import KanbanEtapaCatalogo from '#models/kanban_etapa_catalogo'
 import Arquiteto from '#models/arquiteto'
-import Lead, { OrigemLead, StatusFunil } from '#models/lead'
+import Lead, { OrigemLead, SegmentoLead, SEGMENTO_LEAD_LABELS, StatusFunil } from '#models/lead'
 import Projeto, { STATUS_PROJETO_LABELS, type StatusProjeto } from '#models/projeto'
 import HistoricoStatusLead from '#models/historico_status_lead'
 import { PerfilUsuario } from '#models/user'
@@ -15,6 +17,7 @@ import {
   updateClienteValidator,
   createEnderecoValidator,
 } from '#validators/cliente'
+import { criarNovaOportunidadeValidator } from '#validators/lead'
 import { criarProntuarioValidator } from '#validators/prontuario'
 
 export default class ClientesController {
@@ -201,6 +204,11 @@ export default class ClientesController {
       scopes.ordenados()
     })
 
+    const categoriasProduto = await CategoriaProdutoCatalogo.query()
+      .where('isActive', true)
+      .orderBy('ordem', 'asc')
+      .orderBy('nome', 'asc')
+
     return inertia.render('clientes/show', {
       cliente: {
         ...cliente.serialize(),
@@ -224,6 +232,13 @@ export default class ClientesController {
         cor: cp.cor,
         icone: cp.icone,
         ordem: cp.ordem,
+      })),
+      categoriasProdutoCatalogo: categoriasProduto.map((cat) => ({
+        id: cat.id,
+        nome: cat.nome,
+        slug: cat.slug,
+        segmentoPadrao: cat.segmentoPadrao,
+        ordem: cat.ordem,
       })),
     })
   }
@@ -350,8 +365,8 @@ export default class ClientesController {
       return response.redirect().back()
     }
 
-    // RN001 / R5: Rejeitar lead não qualificado com HTTP 400
-    if (!lead.qualificado) {
+    // RN001 / R5: Rejeitar lead de Móveis Planejados não qualificado com HTTP 400
+    if (!lead.qualificado && lead.segmento !== SegmentoLead.MOVEIS_SOLTOS) {
       session.flash('error', 'RN001: Lead não pode ser convertido sem qualificação registrada')
       return response.badRequest({
         message: 'RN001: Lead não pode ser convertido sem qualificação registrada',
@@ -409,7 +424,10 @@ export default class ClientesController {
       lead.clienteId = cliente.id
       
       const statusAnterior = lead.statusFunil
-      lead.statusFunil = 'fechado'
+      lead.statusFunil =
+        lead.segmento === SegmentoLead.MOVEIS_SOLTOS
+          ? StatusFunil.SOLTOS_VENDIDO
+          : StatusFunil.FECHADO
 
       const refDate = lead.statusAlteradoEm || lead.createdAt
       const tempoPermanencia = refDate ? Math.max(0, Math.floor(DateTime.now().diff(refDate, 'seconds').seconds)) : 0
@@ -443,8 +461,11 @@ export default class ClientesController {
    * Cria um novo Card no Kanban do CRM (nova oportunidade/projeto) para um Cliente já cadastrado,
    * permitindo que o mesmo cliente tenha múltiplos projetos independentes no CRM (1 card por projeto).
    */
-  async criarNovoProjetoCrm({ params, auth, response, session }: HttpContext) {
+  async criarNovoProjetoCrm({ params, request, auth, response, session }: HttpContext) {
     const user = auth.user!
+    const payload = await request.validateUsing(criarNovaOportunidadeValidator)
+    const segmento = payload.segmento || SegmentoLead.MOVEIS_PLANEJADOS
+
     const cliente = await Cliente.query()
       .where('id', params.id)
       .where('isActive', true)
@@ -452,24 +473,41 @@ export default class ClientesController {
       .first()
 
     if (!cliente) {
+      if (!request.header('x-inertia') && request.header('accept')?.includes('application/json')) {
+        return response.notFound({ message: 'Cliente não encontrado.' })
+      }
       session.flash('error', 'Cliente não encontrado.')
       return response.redirect().back()
     }
 
     const enderecoPrincipal = cliente.enderecos?.[0] || null
+    let statusInicial: string = StatusFunil.NOVO_LEAD
+    if (segmento === SegmentoLead.MOVEIS_SOLTOS) {
+      const primeiraEtapaSoltos = await KanbanEtapaCatalogo.query()
+        .where('isActive', true)
+        .whereHas('quadro', (q) => q.where('slug', 'moveis_soltos').where('isActive', true))
+        .orderBy('ordem', 'asc')
+        .first()
+      statusInicial = primeiraEtapaSoltos?.slug || StatusFunil.SOLTOS_ATENDIMENTO
+    }
+
+    const segmentoDesc = SEGMENTO_LEAD_LABELS[segmento] || 'Móveis Planejados'
 
     const novoLead = await Lead.create({
       nome: cliente.nome,
-      telefone: cliente.telefone,
+      telefone: cliente.telefone || null,
       email: cliente.email || null,
       cidade: enderecoPrincipal?.cidade || null,
       estado: enderecoPrincipal?.estado || null,
+      segmento,
+      produtoBuscado: payload.produtoBuscado || null,
+      categoriaProdutoId: payload.categoriaProdutoId || null,
       origem: cliente.arquitetoId ? OrigemLead.ARQUITETO : OrigemLead.SHOWROOM,
       vendedorId: user.perfil === PerfilUsuario.VENDEDOR ? user.id : null,
       arquitetoId: cliente.arquitetoId || null,
       possuiArquiteto: Boolean(cliente.arquitetoId),
       clienteId: cliente.id,
-      statusFunil: StatusFunil.NOVO_LEAD,
+      statusFunil: statusInicial,
       statusAlteradoEm: DateTime.now(),
       qualificado: false,
       convertidoEmCliente: false,
@@ -479,14 +517,30 @@ export default class ClientesController {
       leadId: novoLead.id,
       alteradoPorId: user.id,
       statusDe: null,
-      statusPara: StatusFunil.NOVO_LEAD,
-      observacao: `Novo projeto/oportunidade aberto a partir da Ficha do Cliente #${cliente.id}`,
+      statusPara: statusInicial,
+      observacao: `Nova oportunidade (${segmentoDesc}) aberta a partir da Ficha do Cliente #${cliente.id}${payload.produtoBuscado ? ` — ${payload.produtoBuscado}` : ''}`,
     })
+
+    if (!request.header('x-inertia') && request.header('accept')?.includes('application/json')) {
+      return response.created({
+        message: `Nova oportunidade (${segmentoDesc}) criada no CRM para "${cliente.nome}"!`,
+        leadId: novoLead.id,
+        clienteId: cliente.id,
+        segmento: novoLead.segmento,
+        statusFunil: novoLead.statusFunil,
+      })
+    }
 
     session.flash(
       'success',
-      `Novo card de projeto criado no CRM para "${cliente.nome}"! Qualifique os ambientes deste novo projeto para iniciar seu briefing.`
+      segmento === SegmentoLead.MOVEIS_SOLTOS
+        ? `Nova oportunidade de Móveis Soltos criada no CRM para "${cliente.nome}"!`
+        : `Novo card de Móveis Planejados criado no CRM para "${cliente.nome}"! Qualifique os ambientes deste novo projeto para iniciar seu briefing.`
     )
+
+    if (segmento === SegmentoLead.MOVEIS_SOLTOS) {
+      return response.redirect('/crm?quadro=moveis_soltos')
+    }
     return response.redirect().toRoute('crm.index')
   }
 

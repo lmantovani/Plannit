@@ -58,7 +58,41 @@ test.group('CRM — Lead com origem Especificador', (group) => {
     assert.isTrue(lead.possuiArquiteto)
   })
 
-  test('ignora o especificador quando a origem é outra', async ({ client, assert }) => {
+  test('vincula o especificador em outra origem quando possuiArquiteto está ativo (desacoplado)', async ({
+    client,
+    assert,
+  }) => {
+    const vendedor = await garantirUsuario(
+      'vendedor.teste.esp@lidermoveis.com.br',
+      'Vendedor Teste Esp',
+      PerfilUsuario.VENDEDOR
+    )
+    const especificador = await Arquiteto.create({
+      nome: 'Arq. Teste Desacoplado Showroom',
+      isActive: true,
+    })
+    especificadoresCriados.push(especificador.id)
+    const telefone = `(11) 9${Date.now().toString().slice(-8)}`
+    telefonesCriados.push(telefone)
+
+    await client.post('/crm/leads').loginAs(vendedor).withCsrfToken().form({
+      nome: 'Lead Vindo do Showroom com Arquiteta',
+      telefone,
+      origem: 'showroom',
+      possuiArquiteto: true,
+      arquitetoId: especificador.id,
+    })
+
+    const lead = await Lead.findByOrFail('telefone', telefone)
+    assert.equal(lead.origem, 'showroom')
+    assert.equal(lead.arquitetoId, especificador.id)
+    assert.isTrue(lead.possuiArquiteto)
+  })
+
+  test('ignora o especificador quando possuiArquiteto é false em outra origem', async ({
+    client,
+    assert,
+  }) => {
     const vendedor = await garantirUsuario(
       'vendedor.teste.esp@lidermoveis.com.br',
       'Vendedor Teste Esp',
@@ -76,6 +110,7 @@ test.group('CRM — Lead com origem Especificador', (group) => {
       nome: 'Lead Vindo do Instagram',
       telefone,
       origem: 'instagram',
+      possuiArquiteto: false,
       arquitetoId: especificador.id,
     })
 

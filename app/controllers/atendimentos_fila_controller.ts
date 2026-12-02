@@ -1168,7 +1168,7 @@ export default class AtendimentosFilaController {
           clienteAuto = await Cliente.create(
             {
               nome: nomeLimpo,
-              telefone: clienteTelefoneFinal || '(00) 00000-0000',
+              telefone: clienteTelefoneFinal || null,
               arquitetoId: arquitetoIdFinal || null,
               tipo: 'pessoa_fisica',
               isActive: true,

@@ -127,11 +127,29 @@ export default class TabelasApoioSeeder extends BaseSeeder {
           ],
         },
         {
+          nome: 'Móveis Soltos',
+          slug: 'moveis_soltos',
+          descricao:
+            'Funil comercial ágil para móveis soltos e showroom (sem trava de qualificação de obra, briefing técnico ou 3D)',
+          cor: '#d97706',
+          ordem: 2,
+          is_active: true,
+          is_sistema: true,
+          etapas: [
+            { nome: 'Atendimento Showroom', slug: 'soltos_atendimento', cor: '#3b82f6', ordem: 1, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'aberta', is_sistema: true },
+            { nome: 'Seleção / Especificação', slug: 'soltos_especificacao', cor: '#8b5cf6', ordem: 2, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'aberta', is_sistema: false },
+            { nome: 'Orçamento Enviado', slug: 'soltos_orcamento', cor: '#f59e0b', ordem: 3, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'aberta', is_sistema: true },
+            { nome: 'Em Negociação', slug: 'soltos_negociacao', cor: '#eab308', ordem: 4, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'aberta', is_sistema: false },
+            { nome: 'Vendido', slug: 'soltos_vendido', cor: '#16a34a', ordem: 5, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'ganho', is_sistema: true },
+            { nome: 'Perdido', slug: 'soltos_perdido', cor: '#dc2626', ordem: 6, exige_qualificacao: false, exige_motivo_perda: true, tipo_estagio: 'perdido', is_sistema: true },
+          ],
+        },
+        {
           nome: 'Pós-venda (Conferência)',
           slug: 'pos_venda_conferencia',
           descricao: 'Acompanhamento de caderno comercial, obra, medição técnica, pré-executivo e codificação',
           cor: '#0284c7',
-          ordem: 2,
+          ordem: 3,
           is_active: true,
           is_sistema: false,
           etapas: [
@@ -157,7 +175,7 @@ export default class TabelasApoioSeeder extends BaseSeeder {
           slug: 'pos_venda_entrega_montagem',
           descricao: 'Produção industrial, vistoria, entrega, montagem e relatório final de obra',
           cor: '#059669',
-          ordem: 3,
+          ordem: 4,
           is_active: true,
           is_sistema: false,
           etapas: [
@@ -177,7 +195,7 @@ export default class TabelasApoioSeeder extends BaseSeeder {
           slug: 'pos_venda_assistencia_tecnica',
           descricao: 'Acompanhamento de solicitações de Assistência Técnica (AT) e pós-venda concluído',
           cor: '#7c3aed',
-          ordem: 4,
+          ordem: 5,
           is_active: true,
           is_sistema: false,
           etapas: [
@@ -219,6 +237,55 @@ export default class TabelasApoioSeeder extends BaseSeeder {
             tipo_estagio: e.tipo_estagio,
             is_active: true,
             is_sistema: e.is_sistema,
+            created_at: now,
+            updated_at: now,
+          })
+        }
+      }
+    } else {
+      // Garante de forma idempotente o quadro "Móveis Soltos" em bancos já populados anteriormente
+      let quadroSoltos = await db
+        .from('kanban_quadros_catalogo')
+        .where('slug', 'moveis_soltos')
+        .first()
+
+      if (!quadroSoltos) {
+        await db.from('kanban_quadros_catalogo').where('ordem', '>=', 2).increment('ordem', 1)
+        const [insertedQuadro] = await db
+          .table('kanban_quadros_catalogo')
+          .insert({
+            nome: 'Móveis Soltos',
+            slug: 'moveis_soltos',
+            descricao:
+              'Funil comercial ágil para móveis soltos e showroom (sem trava de qualificação de obra, briefing técnico ou 3D)',
+            cor: '#d97706',
+            ordem: 2,
+            is_active: true,
+            is_sistema: true,
+            created_at: now,
+            updated_at: now,
+          })
+          .returning('id')
+        const quadroId = typeof insertedQuadro === 'object' ? insertedQuadro.id : insertedQuadro
+        quadroSoltos = { id: quadroId }
+      }
+
+      const etapasSoltosPadrao = [
+        { nome: 'Atendimento Showroom', slug: 'soltos_atendimento', cor: '#3b82f6', ordem: 1, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'aberta', is_sistema: true },
+        { nome: 'Seleção / Especificação', slug: 'soltos_especificacao', cor: '#8b5cf6', ordem: 2, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'aberta', is_sistema: false },
+        { nome: 'Orçamento Enviado', slug: 'soltos_orcamento', cor: '#f59e0b', ordem: 3, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'aberta', is_sistema: true },
+        { nome: 'Em Negociação', slug: 'soltos_negociacao', cor: '#eab308', ordem: 4, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'aberta', is_sistema: false },
+        { nome: 'Vendido', slug: 'soltos_vendido', cor: '#16a34a', ordem: 5, exige_qualificacao: false, exige_motivo_perda: false, tipo_estagio: 'ganho', is_sistema: true },
+        { nome: 'Perdido', slug: 'soltos_perdido', cor: '#dc2626', ordem: 6, exige_qualificacao: false, exige_motivo_perda: true, tipo_estagio: 'perdido', is_sistema: true },
+      ]
+
+      for (const e of etapasSoltosPadrao) {
+        const existeEtapa = await db.from('kanban_etapas_catalogo').where('slug', e.slug).first()
+        if (!existeEtapa) {
+          await db.table('kanban_etapas_catalogo').insert({
+            quadro_id: quadroSoltos.id,
+            ...e,
+            is_active: true,
             created_at: now,
             updated_at: now,
           })

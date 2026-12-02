@@ -107,12 +107,12 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/crm/leads/:id/novo-projeto'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/lead').criarNovaOportunidadeValidator)>>
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/lead').criarNovaOportunidadeValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/leads_controller').default['criarNovoProjetoCard']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/leads_controller').default['criarNovoProjetoCard']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/leads_controller').default['criarNovoProjetoCard']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'crm.leads.update_status': {
@@ -935,12 +935,12 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/clientes/:id/novo-projeto-crm'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/lead').criarNovaOportunidadeValidator)>>
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/lead').criarNovaOportunidadeValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/clientes_controller').default['criarNovoProjetoCrm']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/clientes_controller').default['criarNovoProjetoCrm']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/clientes_controller').default['criarNovoProjetoCrm']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'clientes.prontuario.store': {

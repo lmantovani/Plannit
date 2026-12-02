@@ -34,13 +34,57 @@ const ambienteValidoRule = vine.createRule((value: unknown, _options, field: Fie
   }
 })
 
+const telefoneOpcionalRule = vine.createRule((value: unknown, _options, field: FieldContext) => {
+  if (value === null || value === undefined) return
+  if (typeof value !== 'string') return
+  const trimmed = value.trim()
+  if (trimmed === '') {
+    field.mutate(null, field)
+    return
+  }
+  if (trimmed.length < 8) {
+    field.report('O telefone deve ter no mínimo 8 caracteres.', 'telefoneOpcional', field)
+    return
+  }
+  if (trimmed.length > 30) {
+    field.report('O telefone deve ter no máximo 30 caracteres.', 'telefoneOpcional', field)
+    return
+  }
+  field.mutate(trimmed, field)
+})
+
 export const createLeadValidator = vine.create({
   nome: vine.string().trim().minLength(2).maxLength(200),
-  telefone: vine.string().trim().minLength(8).maxLength(30),
-  email: vine.string().email().optional(),
-  cidade: vine.string().trim().maxLength(100).optional(),
-  estado: vine.string().trim().maxLength(2).optional(),
-  origem: vine.string().trim().maxLength(100).optional(),
+  telefone: vine.string().use(telefoneOpcionalRule()).nullable().optional(),
+  email: vine.string().email().nullable().optional(),
+  cidade: vine.string().trim().maxLength(100).nullable().optional(),
+  estado: vine.string().trim().maxLength(2).nullable().optional(),
+  segmento: vine.enum(['moveis_soltos', 'moveis_planejados']).optional(),
+  produtoBuscado: vine.string().trim().maxLength(300).nullable().optional(),
+  categoriaProdutoId: vine
+    .number()
+    .positive()
+    .exists({
+      table: 'categorias_produto_catalogo',
+      column: 'id',
+      filter: (db) => {
+        db.where('is_active', true)
+      },
+    })
+    .nullable()
+    .optional(),
+  origem: vine
+    .string()
+    .trim()
+    .maxLength(100)
+    .exists({
+      table: 'origens_lead_catalogo',
+      column: 'slug',
+      filter: (db) => {
+        db.where('is_active', true)
+      },
+    })
+    .optional(),
   // Texto livre obrigatório quando a origem é "Outro" (base para padronizar novas origens no futuro)
   origemDescricao: vine
     .string()
@@ -64,7 +108,8 @@ export const createLeadValidator = vine.create({
     .optional(),
   vendedorId: vine.number().positive().optional(),
   clienteId: vine.number().positive().optional(),
-  // Especificador que indicou o lead (só usado quando a origem é "arquiteto")
+  // Especificador desacoplado da origem: pode ser vinculado em qualquer origem (Showroom, WhatsApp, etc.)
+  possuiArquiteto: vine.boolean().optional(),
   arquitetoId: vine
     .number()
     .positive()
@@ -75,25 +120,93 @@ export const createLeadValidator = vine.create({
         db.where('is_active', true)
       },
     })
+    .nullable()
     .optional(),
 })
 
 createLeadValidator.messagesProvider = new SimpleMessagesProvider({
   'arquitetoId.database.exists': 'Especificador não encontrado ou inativo.',
   'campanha.database.exists': 'Selecione uma campanha ativa do catálogo.',
+  'origem.database.exists': 'Selecione uma origem ativa do catálogo.',
+  'categoriaProdutoId.database.exists': 'Selecione uma categoria de produto ativa do catálogo.',
   'origemDescricao.required': 'Informe qual é a origem do lead.',
   'origemDescricao.minLength': 'Descreva a origem com no mínimo 2 caracteres.',
 })
 
 export const updateLeadValidator = vine.create({
   nome: vine.string().trim().minLength(2).maxLength(200).optional(),
-  telefone: vine.string().trim().minLength(8).maxLength(30).optional(),
+  telefone: vine.string().use(telefoneOpcionalRule()).nullable().optional(),
   email: vine.string().email().nullable().optional(),
   cidade: vine.string().trim().maxLength(100).nullable().optional(),
   estado: vine.string().trim().maxLength(2).nullable().optional(),
-  origem: vine.string().trim().maxLength(100).optional(),
+  segmento: vine.enum(['moveis_soltos', 'moveis_planejados']).optional(),
+  produtoBuscado: vine.string().trim().maxLength(300).nullable().optional(),
+  categoriaProdutoId: vine
+    .number()
+    .positive()
+    .exists({
+      table: 'categorias_produto_catalogo',
+      column: 'id',
+      filter: (db) => {
+        db.where('is_active', true)
+      },
+    })
+    .nullable()
+    .optional(),
+  origem: vine
+    .string()
+    .trim()
+    .maxLength(100)
+    .exists({
+      table: 'origens_lead_catalogo',
+      column: 'slug',
+      filter: (db) => {
+        db.where('is_active', true)
+      },
+    })
+    .optional(),
   campanha: vine.string().trim().maxLength(200).nullable().optional(),
   vendedorId: vine.number().positive().nullable().optional(),
+  possuiArquiteto: vine.boolean().optional(),
+  arquitetoId: vine
+    .number()
+    .positive()
+    .exists({
+      table: 'arquitetos',
+      column: 'id',
+      filter: (db) => {
+        db.where('is_active', true)
+      },
+    })
+    .nullable()
+    .optional(),
+})
+
+updateLeadValidator.messagesProvider = new SimpleMessagesProvider({
+  'arquitetoId.database.exists': 'Especificador não encontrado ou inativo.',
+  'origem.database.exists': 'Selecione uma origem ativa do catálogo.',
+  'categoriaProdutoId.database.exists': 'Selecione uma categoria de produto ativa do catálogo.',
+})
+
+export const criarNovaOportunidadeValidator = vine.create({
+  segmento: vine.enum(['moveis_soltos', 'moveis_planejados']).optional(),
+  produtoBuscado: vine.string().trim().maxLength(300).nullable().optional(),
+  categoriaProdutoId: vine
+    .number()
+    .positive()
+    .exists({
+      table: 'categorias_produto_catalogo',
+      column: 'id',
+      filter: (db) => {
+        db.where('is_active', true)
+      },
+    })
+    .nullable()
+    .optional(),
+})
+
+criarNovaOportunidadeValidator.messagesProvider = new SimpleMessagesProvider({
+  'categoriaProdutoId.database.exists': 'Selecione uma categoria de produto ativa do catálogo.',
 })
 
 const etapaKanbanAtivaRule = vine.createRule(async (value: unknown, _options, field: FieldContext) => {

@@ -359,7 +359,7 @@ export default class BriefingsController {
           { nome: nomeFinal },
           {
             nome: nomeFinal,
-            telefone: lead?.telefone || '(00) 00000-0000',
+            telefone: lead?.telefone || null,
             email: lead?.email || null,
             arquitetoId: lead?.arquitetoId || null,
             tipo: 'pessoa_fisica',

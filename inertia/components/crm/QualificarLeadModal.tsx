@@ -30,7 +30,7 @@ interface QualificarLeadModalProps {
   lead: {
     id: number
     nome: string
-    telefone: string
+    telefone: string | null
     cidade?: string | null
     faixaOrcamento?: string | null
     orcamentoEstimado?: number | string | null

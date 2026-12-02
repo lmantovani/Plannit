@@ -348,7 +348,7 @@ export class ClienteSchema extends BaseModel {
   @column()
   declare rgIe: string | null
   @column()
-  declare telefone: string
+  declare telefone: string | null
   @column()
   declare tipo: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
@@ -912,7 +912,7 @@ export class KanbanQuadrosCatalogoSchema extends BaseModel {
 }
 
 export class LeadSchema extends BaseModel {
-  static $columns = ['ambientesInteresse', 'arquitetoId', 'campanha', 'cidade', 'clienteId', 'concorrentePerdido', 'convertidoEmCliente', 'createdAt', 'decisorPresente', 'email', 'estado', 'faixaOrcamento', 'id', 'motivoDesqualificacao', 'motivoPerda', 'nome', 'orcamentoEstimado', 'origem', 'origemDescricao', 'possuiArquiteto', 'prazoObra', 'qualificado', 'qualificadoEm', 'qualificadoPorId', 'statusAlteradoEm', 'statusFunil', 'telefone', 'tipoImovel', 'ultimaInteracaoEm', 'updatedAt', 'vendedorId'] as const
+  static $columns = ['ambientesInteresse', 'arquitetoId', 'campanha', 'categoriaProdutoId', 'cidade', 'clienteId', 'concorrentePerdido', 'convertidoEmCliente', 'createdAt', 'decisorPresente', 'email', 'estado', 'faixaOrcamento', 'id', 'motivoDesqualificacao', 'motivoPerda', 'nome', 'orcamentoEstimado', 'origem', 'origemDescricao', 'possuiArquiteto', 'prazoObra', 'produtoBuscado', 'qualificado', 'qualificadoEm', 'qualificadoPorId', 'segmento', 'statusAlteradoEm', 'statusFunil', 'telefone', 'tipoImovel', 'ultimaInteracaoEm', 'updatedAt', 'vendedorId'] as const
   $columns = LeadSchema.$columns
   @column()
   declare ambientesInteresse: any | null
@@ -920,6 +920,8 @@ export class LeadSchema extends BaseModel {
   declare arquitetoId: number | null
   @column()
   declare campanha: string | null
+  @column()
+  declare categoriaProdutoId: number | null
   @column()
   declare cidade: string | null
   @column()
@@ -957,17 +959,21 @@ export class LeadSchema extends BaseModel {
   @column()
   declare prazoObra: string | null
   @column()
+  declare produtoBuscado: string | null
+  @column()
   declare qualificado: boolean
   @column.dateTime()
   declare qualificadoEm: DateTime | null
   @column()
   declare qualificadoPorId: number | null
+  @column()
+  declare segmento: string
   @column.dateTime()
   declare statusAlteradoEm: DateTime | null
   @column()
   declare statusFunil: string
   @column()
-  declare telefone: string
+  declare telefone: string | null
   @column()
   declare tipoImovel: string | null
   @column.dateTime()

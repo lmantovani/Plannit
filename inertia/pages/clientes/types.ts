@@ -47,7 +47,7 @@ export interface ClienteData {
   id: number
   nome: string
   cpfCnpj: string | null
-  telefone: string
+  telefone: string | null
   email: string | null
   tipo: 'pessoa_fisica' | 'pessoa_juridica'
   rgIe: string | null
@@ -94,5 +94,13 @@ export interface CategoriaProntuarioCatalogoItem {
   slug: string
   cor: string
   icone: string | null
+  ordem?: number
+}
+
+export interface CategoriaProdutoCatalogoItem {
+  id: number
+  nome: string
+  slug: string
+  segmentoPadrao: 'moveis_soltos' | 'moveis_planejados' | 'ambos' | string
   ordem?: number
 }

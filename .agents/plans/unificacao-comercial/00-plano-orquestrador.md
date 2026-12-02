@@ -46,7 +46,7 @@ flowchart TD
 | :---: | :--- | :---: | :--- | :--- |
 | **00** | Fila de Atendimento dos Vendedores (`/atendimentos/fila`) | ✅ Concluída | Fluxo da Porta / Rodízio da Vez | `feature/fila-atendimentos` |
 | **01** | [01-catalogos-comerciais-configuracoes.md](./01-catalogos-comerciais-configuracoes.md) | ✅ Concluída | Aba `Base de Apoio` (Temperaturas, Motivos de Perda, Categorias de Produto, Origens) | `feature/etapa-01-catalogos-comerciais` |
-| **02** | [02-segmento-moveis-soltos-e-crm-flexivel.md](./02-segmento-moveis-soltos-e-crm-flexivel.md) | 🔄 Em andamento | Colunas `Segmento`, `Produto buscado`, `Tem espec.?` + Quadro **Móveis Soltos** | `feature/etapa-02-segmento-moveis-soltos` |
+| **02** | [02-segmento-moveis-soltos-e-crm-flexivel.md](./02-segmento-moveis-soltos-e-crm-flexivel.md) | ✅ Concluída | Colunas `Segmento`, `Produto buscado`, `Tem espec.?` + Quadro **Móveis Soltos** | `feature/etapa-02-segmento-moveis-soltos` |
 | **03** | [03-descarte-rapido-showroom-e-integracao-fila.md](./03-descarte-rapido-showroom-e-integracao-fila.md) | ⬜ Pendente | Descarte rápido de showroom sem orçamento + integração Fila → CRM | `feature/etapa-03-descarte-rapido-showroom` |
 | **04** | [04-temperatura-orcamentos-fechamento-soltos-e-perdas.md](./04-temperatura-orcamentos-fechamento-soltos-e-perdas.md) | ⬜ Pendente | Aba `Lançamentos` completa (`Temperatura`, `Valor Orçado`, `Valor Vendido`, `Qtd`, `Motivo Perda`, `Ciclo`) | `feature/etapa-04-orcamentos-temperatura-fechamento` |
 | **05** | [05-modulo-followup-ativo.md](./05-modulo-followup-ativo.md) | ⬜ Pendente | Aba `Follow-up` (fila ordenada por atraso em vermelho + remarcação rápida) | `feature/etapa-05-followup-ativo` |
