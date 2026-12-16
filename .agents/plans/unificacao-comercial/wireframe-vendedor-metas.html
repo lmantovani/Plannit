@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plannit — Wireframe Interativo: Performance do Vendedor &amp; Metas Sazonais</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f4f0;
+      --surface: #ffffff;
+      --surface-soft: #faf8f5;
+      --border: #e7e2d9;
+      --text: #1c1917;
+      --muted: #78716c;
+      --primary: #b45309;
+      --primary-light: #fef3c7;
+      --primary-border: #fcd34d;
+      --indigo: #4338ca;
+      --indigo-light: #eef2ff;
+      --emerald: #047857;
+      --emerald-light: #ecfdf5;
+      --rose: #be123c;
+      --rose-light: #fff1f2;
+      --blue: #1d4ed8;
+      --blue-light: #eff6ff;
+      --amber: #d97706;
+      --amber-light: #fffbeb;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(28, 25, 23, 0.05);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 48px;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* Banner Wireframe */
+    .wireframe-banner {
+      background: #1c1917;
+      color: #fafaf9;
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      border-bottom: 3px solid var(--primary);
+    }
+    .wireframe-banner .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+      border: 1px solid rgba(252, 211, 77, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      font-size: 10px;
+    }
+    .wireframe-banner .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .container {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Header & Tabs */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .brand-title {
+      font-size: 24px;
+      color: var(--text);
+    }
+    .brand-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .tabs {
+      display: inline-flex;
+      background: #eae5dc;
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: #57534e;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover { background: var(--surface-soft); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #92400e; }
+    .btn-dark {
+      background: #292524;
+      border-color: #44403c;
+      color: #fafaf9;
+    }
+    .btn-dark:hover { background: #44403c; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .card-pad { padding: 16px 18px; }
+
+    /* Layout Aba 1: Fila + Janela do Vendedor */
+    .split-layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .split-layout { grid-template-columns: 1fr; }
+    }
+
+    .fila-box-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .fila-box-header h3 {
+      font-size: 15px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 700;
+    }
+    .fila-box-header p {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .vendedor-list {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .vendedor-item {
+      width: 100%;
+      text-align: left;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .vendedor-item:hover { border-color: #d6c8b4; background: #fcfbf9; }
+    .vendedor-item.selected {
+      border-color: var(--primary);
+      background: #fffbeb;
+      box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.12);
+    }
+    .vendedor-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .vendedor-name {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .pos-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #f5f5f4;
+      color: #57534e;
+    }
+    .vendedor-item.selected .pos-badge {
+      background: var(--primary);
+      color: #fff;
+    }
+    .vendedor-meta-mini {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .mini-bar {
+      height: 5px;
+      background: #e7e5e4;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .mini-bar > span {
+      display: block;
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+    }
+
+    /* Janela do Vendedor */
+    .window-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(135deg, #fffdf9 0%, #faf5ec 100%);
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #1c1917;
+      color: #fcd34d;
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .filters-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    select, input[type="number"], input[type="text"] {
+      font-family: inherit;
+      font-size: 12px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--primary); }
+
+    .section-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Barra de Meta do Vendedor */
+    .meta-banner {
+      background: #1c1917;
+      color: #fafaf9;
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    @media (max-width: 820px) {
+      .meta-banner { grid-template-columns: 1fr; }
+    }
+    .meta-progress-track {
+      height: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 6px;
+    }
+    .meta-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #10b981);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .meta-stat-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .meta-stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #a8a29e; }
+    .meta-stat-val { font-size: 16px; font-weight: 700; margin-top: 2px; color: #fff; }
+    .meta-stat-sub { font-size: 11px; color: #d6d3d1; margin-top: 2px; }
+
+    /* Grids de KPI */
+    .kpi-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .kpi-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 1100px) { .kpi-grid-4 { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 720px) { .kpi-grid-4, .kpi-grid-3 { grid-template-columns: 1fr; } }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      position: relative;
+    }
+    .kpi-card.highlight-indigo {
+      background: #f5f7ff;
+      border-color: #c7d2fe;
+    }
+    .kpi-card.highlight-amber {
+      background: #fffdf5;
+      border-color: #fde68a;
+    }
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 5px;
+    }
+    .kpi-formula {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .seg-pill {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .seg-soltos { background: var(--amber-light); color: #92400e; border: 1px solid #fcd34d; }
+    .seg-planejados { background: var(--indigo-light); color: var(--indigo); border: 1px solid #c7d2fe; }
+    .seg-geral { background: #f5f5f4; color: #57534e; border: 1px solid #d6d3d1; }
+
+    /* Cards de Temperatura Clicáveis */
+    .temp-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 900px) { .temp-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .temp-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: left;
+      font-family: inherit;
+    }
+    .temp-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .temp-card.active { box-shadow: 0 0 0 3px rgba(28, 25, 23, 0.14); border-color: #1c1917; }
+    .temp-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      margin-right: 6px;
+    }
+    .temp-title { font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
+    .temp-val { font-size: 18px; font-weight: 700; margin-top: 6px; }
+    .temp-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* Tabela Planilhada */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th {
+      background: var(--surface-soft);
+      color: var(--muted);
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f1ede6;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fcfaf7; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-quente { background: #fee2e2; color: #b91c1c; }
+    .badge-morno { background: #fef3c7; color: #b45309; }
+    .badge-frio { background: #dbeafe; color: #1d4ed8; }
+    .badge-perdido { background: #f3f4f6; color: #4b5563; }
+    .badge-vendido { background: #d1fae5; color: #047857; }
+    .badge-qualif { background: #eef2ff; color: #4338ca; }
+
+    /* Rankings inferiores */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 820px) { .two-col { grid-template-columns: 1fr; } }
+
+    .bar-row {
+      margin-bottom: 10px;
+    }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 7px;
+      background: #f1ede6;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    /* Aba 2: Metas Sazonais */
+    .metas-top-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 900px) { .metas-top-grid { grid-template-columns: 1fr; } }
+
+    .sazonal-controls {
+      display: grid;
+      grid-template-columns: 1.2fr 2fr auto;
+      gap: 14px;
+      align-items: end;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 980px) { .sazonal-controls { grid-template-columns: 1fr; } }
+
+    .q-weights {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .field-lbl {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .chart-box {
+      width: 100%;
+      overflow-x: auto;
+      padding-top: 8px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; }
+
+    .month-input {
+      width: 105px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      padding: 5px 8px !important;
+    }
+
+    .hidden { display: none !important; }
+
+    .note-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #78350f;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+    }
+
+    @media print {
+      .wireframe-banner, .tabs, .no-print { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .card { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wireframe-banner">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="tag">Wireframe Interativo • Validação Pré-Código</span>
+      <span>Reunião 26/11/2026 — Esboço das <strong>Etapas 06A (Performance do Vendedor)</strong> e <strong>06B (Metas Sazonais)</strong> • Dados fictícios ilustrativos</span>
+    </div>
+    <div class="actions">
+      <button class="btn btn-dark" onclick="window.print()">Imprimir / Salvar PDF</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="top-bar">
+      <div>
+        <h1 class="brand-title">Plannit — Performance Comercial &amp; Gestão de Metas</h1>
+        <p class="brand-sub">Líder Móveis Planejados • Clique nos vendedores, nas temperaturas ou ajuste os pesos sazonais para testar</p>
+      </div>
+      <div class="tabs" role="tablist">
+        <button id="tab-vendedor" class="tab-btn active" onclick="switchTab('vendedor')">
+          1. Fila → Janela do Vendedor (6A)
+        </button>
+        <button id="tab-metas" class="tab-btn" onclick="switchTab('metas')">
+          2. Gestão de Metas Sazonais &amp; Gráfico (6B)
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- ABA 1: FILA DE ATENDIMENTO -> JANELA DETALHADA VENDEDOR   -->
+    <!-- ========================================================= -->
+    <section id="view-vendedor">
+      <div class="split-layout">
+        <!-- Coluna Esquerda: Simulação da Fila de Atendimento -->
+        <aside class="card">
+          <div class="fila-box-header">
+            <h3>Fila de Atendimento (Hoje)</h3>
+            <p>Clique em um vendedor para abrir a janela de performance detalhada</p>
+          </div>
+          <div class="vendedor-list" id="vendedor-list"></div>
+          <div style="padding: 0 12px 14px;">
+            <div class="note-box" style="font-size:11px;">
+              <strong>Regra de visibilidade:</strong> Diretoria e Gerente podem clicar em qualquer vendedor. Vendedor comum vê apenas o próprio painel.
+            </div>
+          </div>
+        </aside>
+
+        <!-- Coluna Direita: Janela Detalhada de Performance do Vendedor -->
+        <main class="card">
+          <div class="window-header">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="avatar" id="v-avatar">LS</div>
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <h2 id="v-nome" style="font-size:20px;">Lívia Souza</h2>
+                  <span id="v-status-pill" class="badge badge-vendido">Disponível na Fila</span>
+                </div>
+                <p id="v-sub" style="font-size:12px;color:var(--muted);margin-top:2px;">
+                  Performance individual • Atendimentos, Orçamentos por Temperatura e Meta
+                </p>
+              </div>
+            </div>
+
+            <div class="filters-row">
+              <select id="filtro-periodo" onchange="renderVendedor()">
+                <option value="mes">Novembro / 2026 (Mês)</option>
+                <option value="trimestre">4º Trimestre / 2026</option>
+                <option value="ano">Ano 2026 (Acumulado)</option>
+              </select>
+              <select id="filtro-segmento" onchange="renderVendedor()">
+                <option value="todos">Todos os Segmentos</option>
+                <option value="moveis_soltos">Apenas Móveis Soltos</option>
+                <option value="moveis_planejados">Apenas Móveis Planejados</option>
+              </select>
+              <button class="btn no-print" onclick="exportarCsvSimulado()">Exportar CSV</button>
+            </div>
+          </div>
+
+          <div class="section-body">
+            <!-- Barra de Meta (Valor Fechado) -->
+            <div class="meta-banner">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+                  <span class="meta-stat-label" id="m-periodo-lbl">Meta do Mês (Valor Fechado)</span>
+                  <strong id="m-pct" style="font-size:18px;color:#fcd34d;">78,5%</strong>
+                </div>
+                <div class="meta-progress-track">
+                  <div id="m-bar" class="meta-progress-fill" style="width:78.5%"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:#d6d3d1;">
+                  <span>Fechado: <strong id="m-fechado" style="color:#fff;">R$ 235.500</strong></span>
+                  <span>Meta: <strong id="m-alvo" style="color:#fff;">R$ 300.000</strong></span>
+                </div>
+              </div>
+
+              <div class="meta-stat-box">
+                <div class="meta-stat-label">Falta p/ Meta</div>
+                <div class="meta-stat-val" id="m-falta">R$ 64.500</div>
+                <div class="meta-stat-sub" id="m-ritmo">Meta trimestral: 84% atingida</div>
+              </div>
+
+              <div class="meta-stat-box">
+                <div class="meta-stat-label">Projeção Ponderada *</div>
+                <div class="meta-stat-val" id="m-projecao" style="color:#34d399;">R$ 342.100</div>
+                <div class="meta-stat-sub">Fechado + (Quente 80% + Morno 30% + Frio 5%)</div>
+              </div>
+            </div>
+
+            <!-- Linha 1 de KPIs: Funil e Eficiência -->
+            <div class="kpi-grid-4">
+              <div class="kpi-card">
+                <div class="kpi-label">
+                  <span>Taxa de Conversão</span>
+                  <span class="seg-pill seg-geral">Geral</span>
+                </div>
+                <div class="kpi-value" id="k-conversao">25,0%</div>
+                <div class="kpi-formula" id="k-conversao-det">8 vendas ÷ 32 atendimentos</div>
+              </div>
+
+              <div class="kpi-card">
+                <div class="kpi-label">
+                  <span>Ticket Médio</span>
+                  <span class="seg-pill seg-geral">Geral</span>
+                </div>
+                <div class="kpi-value" id="k-ticket">R$ 29.438</div>
+                <div class="kpi-formula" id="k-ticket-det">Valor vendido ÷ 8 vendas</div>
+              </div>
+
+              <div class="kpi-card highlight-amber">
+                <div class="kpi-label">
+                  <span>Itens por Venda</span>
+                  <span class="seg-pill seg-soltos">Soltos</span>
+                </div>
+                <div class="kpi-value" id="k-itens">4,2 peças</div>
+                <div class="kpi-formula" id="k-itens-det">21 peças ÷ 5 vendas de Soltos</div>
+              </div>
+
+              <div class="kpi-card highlight-indigo">
+                <div class="kpi-label">
+                  <span>Ambientes por Venda</span>
+                  <span class="seg-pill seg-planejados">Planejados</span>
+                </div>
+                <div class="kpi-value" id="k-ambientes">6,0 amb.</div>
+                <div class="kpi-formula" id="k-ambientes-det">18 amb. fechados ÷ 3 vendas</div>
+              </div>
+            </div>
+
+            <!-- Linha 2 de KPIs: Aproveitamento de Ambientes + Valor Pós-Qualificação (Reunião 26/11) -->
+            <div class="kpi-grid-3">
+              <div class="kpi-card highlight-indigo">
+                <div class="kpi-label">
+                  <span>Aproveitamento de Ambientes</span>
+                  <span class="seg-pill seg-planejados">Planejados</span>
+                </div>
+                <div class="kpi-value" id="k-aprov-amb" style="color:var(--indigo);">75,0%</div>
+                <div class="kpi-formula" id="k-aprov-amb-det">
+                  <strong>18 ambientes fechados</strong> ÷ <strong>24 ambientes nos projetos</strong>
+                </div>
+              </div>
+
+              <div class="kpi-card highlight-indigo">
+                <div class="kpi-label">
+                  <span>Pipeline Qualificado (Estimado)</span>
+                  <span class="seg-pill seg-planejados">Pós-Qualif.</span>
+                </div>
+                <div class="kpi-value" id="k-qualif-val">R$ 280.000</div>
+                <div class="kpi-formula" id="k-qualif-det">
+                  3 leads de Planejados qualificados (em Briefing/3D — antes do orçamento final)
+                </div>
+              </div>
+
+              <div class="kpi-card">
+                <div class="kpi-label">
+                  <span>Venda c/ Especificador</span>
+                  <span class="seg-pill seg-geral">Carteira</span>
+                </div>
+                <div class="kpi-value" id="k-espec-pct">62,5%</div>
+                <div class="kpi-formula" id="k-espec-det">R$ 147.200 vendidos com arquiteto/designer</div>
+              </div>
+            </div>
+
+            <!-- Orçamentos em Aberto por Temperatura + Perdidos -->
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+                <h3 style="font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;">
+                  Orçamentos Formais em Aberto por Temperatura &amp; Perdidos
+                  <span style="font-weight:400;font-size:12px;color:var(--muted);"> (clique para filtrar a tabela abaixo)</span>
+                </h3>
+                <button class="btn" style="padding:4px 10px;font-size:11px;" onclick="setTempFiltro('todos')">Mostrar todos</button>
+              </div>
+              <div class="temp-grid" id="temp-grid"></div>
+            </div>
+
+            <!-- Visão Planilhada / Administrativa -->
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+                <h3 style="font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;">
+                  Visão Planilhada dos Atendimentos &amp; Orçamentos
+                  <span id="tbl-count" style="font-size:12px;color:var(--muted);font-weight:500;"></span>
+                </h3>
+                <input
+                  type="text"
+                  id="busca-tabela"
+                  placeholder="Filtrar cliente, produto ou especificador..."
+                  oninput="renderTabela()"
+                  style="width:260px;"
+                />
+              </div>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Cliente / Especificador</th>
+                      <th>Segmento</th>
+                      <th>Produto / Ambientes</th>
+                      <th>Origem</th>
+                      <th>Etapa</th>
+                      <th>Temperatura</th>
+                      <th style="text-align:right;">Valor</th>
+                      <th>Próx. Follow-up</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabela-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Rankings: Motivos de Perda e Canais / Origem -->
+            <div class="two-col">
+              <div class="card card-pad">
+                <h3 style="font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;margin-bottom:12px;">
+                  Motivos de Perda no Período (Catálogo Configurações)
+                </h3>
+                <div id="rank-perdas"></div>
+              </div>
+
+              <div class="card card-pad">
+                <h3 style="font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;margin-bottom:12px;">
+                  Atendimentos por Canal / Origem (1º Atend. vs. Retorno)
+                </h3>
+                <div id="rank-canais"></div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ABA 2: GESTÃO DE METAS SAZONAIS + EMPRESA VS EQUIPE       -->
+    <!-- ========================================================= -->
+    <section id="view-metas" class="hidden">
+      <!-- Cards Comparativos Empresa vs Equipe -->
+      <div class="metas-top-grid">
+        <div class="card card-pad" style="border-left:4px solid #1c1917;">
+          <div class="kpi-label">Meta Global da Empresa (2026)</div>
+          <div class="kpi-value" id="meta-emp-total">R$ 10.000.000</div>
+          <div class="kpi-formula">Objetivo real do negócio no ano</div>
+        </div>
+
+        <div class="card card-pad" style="border-left:4px solid var(--primary);">
+          <div class="kpi-label">Soma das Metas Distribuídas à Equipe</div>
+          <div class="kpi-value" id="meta-eq-total" style="color:var(--primary);">R$ 15.000.000</div>
+          <div class="kpi-formula" id="meta-folga-txt">Folga estratégica intencional: +50,0% acima da meta global</div>
+        </div>
+
+        <div class="card card-pad" style="border-left:4px solid var(--emerald);">
+          <div class="kpi-label">Realizado Acumulado (Jan–Nov)</div>
+          <div class="kpi-value" id="meta-real-total" style="color:var(--emerald);">R$ 9.480.000</div>
+          <div class="kpi-formula" id="meta-real-pct">94,8% da Meta Empresa • 63,2% da Meta Equipe</div>
+        </div>
+      </div>
+
+      <!-- Gráfico Realizado x Linha da Meta -->
+      <div class="card card-pad" style="margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+          <div>
+            <h2 style="font-size:18px;">Evolução Mensal: Realizado × Linha da Meta (2026)</h2>
+            <p style="font-size:12px;color:var(--muted);">
+              Visualize rapidamente os meses acima e abaixo da meta (e o efeito da sazonalidade em dezembro)
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label style="font-size:12px;color:var(--muted);">Linha de referência:</label>
+            <select id="linha-ref-select" onchange="renderGraficoMetas()">
+              <option value="empresa">Meta Global da Empresa (R$ 10M)</option>
+              <option value="equipe">Soma Metas da Equipe (R$ 15M)</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-box" id="chart-container"></div>
+        <div class="legend">
+          <span><i style="background:#d97706;"></i> Realizado — Móveis Soltos</span>
+          <span><i style="background:#4f46e5;"></i> Realizado — Móveis Planejados</span>
+          <span><i style="background:#1c1917;height:3px;"></i> Linha da Meta Mensal (ajustável por sazonalidade)</span>
+          <span><i style="background:#10b981;border-radius:999px;width:9px;height:9px;"></i> Acima da meta</span>
+          <span><i style="background:#e11d48;border-radius:999px;width:9px;height:9px;"></i> Abaixo da meta</span>
+        </div>
+      </div>
+
+      <!-- Distribuidor Sazonal + Grade Editável dos 12 Meses -->
+      <div class="card card-pad">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div>
+            <h2 style="font-size:18px;">Distribuição Sazonal &amp; Ajuste Mensal (Configurável)</h2>
+            <p style="font-size:12px;color:var(--muted);">
+              Defina a meta anual, aplique pesos por trimestre (ex.: reduzindo Dezembro) e ajuste livremente qualquer mês abaixo
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="alvo-meta-select" onchange="trocarAlvoMeta()">
+              <option value="empresa">Meta Global da Empresa</option>
+              <option value="equipe">Soma Distribuída à Equipe</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sazonal-controls">
+          <div>
+            <label class="field-lbl">Meta Anual a Distribuir (R$)</label>
+            <input type="number" id="input-meta-anual" value="10000000" step="100000" style="width:100%;font-weight:700;" />
+          </div>
+
+          <div>
+            <label class="field-lbl">Pesos de Sazonalidade por Trimestre (soma = 100%)</label>
+            <div class="q-weights">
+              <div>
+                <span style="font-size:10px;color:var(--muted);">1º Trim (Jan-Mar)</span>
+                <input type="number" id="w-q1" value="24" min="0" max="100" style="width:100%;" />
+              </div>
+              <div>
+                <span style="font-size:10px;color:var(--muted);">2º Trim (Abr-Jun)</span>
+                <input type="number" id="w-q2" value="27" min="0" max="100" style="width:100%;" />
+              </div>
+              <div>
+                <span style="font-size:10px;color:var(--muted);">3º Trim (Jul-Set)</span>
+                <input type="number" id="w-q3" value="28" min="0" max="100" style="width:100%;" />
+              </div>
+              <div>
+                <span style="font-size:10px;color:var(--muted);">4º Trim (Out-Dez)</span>
+                <input type="number" id="w-q4" value="21" min="0" max="100" style="width:100%;" />
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn" onclick="distribuirIgual()">Dividir ÷ 12</button>
+            <button class="btn btn-primary" onclick="aplicarPesosSazonais()">Aplicar Sazonalidade</button>
+          </div>
+        </div>
+
+        <div class="note-box" style="margin-bottom:14px;">
+          <strong>Ajuste dinâmico no fechamento do mês:</strong> você pode editar qualquer célula abaixo manualmente (ex.: reduzir Dezembro em R$ 200.000 conforme a projeção ponderada de Quente/Morno/Frio e redistribuir nos outros meses). O gráfico acima atualiza na hora!
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mês</th>
+                <th>Trimestre</th>
+                <th style="text-align:right;">Meta Soltos (R$)</th>
+                <th style="text-align:right;">Meta Planejados (R$)</th>
+                <th style="text-align:right;">Meta Total Mês</th>
+                <th style="text-align:right;">Realizado Mês</th>
+                <th style="text-align:right;">% Atingido</th>
+                <th style="text-align:right;">Previsão Ponderada</th>
+              </tr>
+            </thead>
+            <tbody id="grade-metas-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const fmtBRL = (v) =>
+      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v || 0)
+
+    const VENDEDORES = [
+      {
+        id: 'livia',
+        nome: 'Lívia Souza',
+        iniciais: 'LS',
+        pos: '1ª da vez',
+        status: 'Disponível na Fila',
+        metaMes: 300000,
+        metaTrimestre: 900000,
+        metaAno: 3600000,
+        periodos: {
+          mes: {
+            atendimentos: 32,
+            vendasSoltos: 5,
+            vendasPlanejados: 3,
+            valorVendidoSoltos: 91500,
+            valorVendidoPlanejados: 144000,
+            valorComEspecificador: 147200,
+            itensSoltos: 21,
+            ambientesFechados: 18,
+            ambientesProjeto: 24,
+            pipelineQualifQtd: 3,
+            pipelineQualifValor: 280000,
+            perdidosQtd: 6,
+            perdidosValor: 162000,
+            metaTrimestrePct: 84,
+            perdas: [
+              { nome: 'Preço', qtd: 3, pct: 50 },
+              { nome: 'Concorrente (Planejados)', qtd: 2, pct: 33 },
+              { nome: 'Prazo', qtd: 1, pct: 17 },
+            ],
+            canais: [
+              { nome: 'Showroom / Porta', total: 14, primeiro: 10, retorno: 4 },
+              { nome: 'Especificador (Arquiteto)', total: 9, primeiro: 5, retorno: 4 },
+              { nome: 'WhatsApp / Instagram', total: 6, primeiro: 5, retorno: 1 },
+              { nome: 'Indicação', total: 3, primeiro: 2, retorno: 1 },
+            ],
+          },
+          trimestre: {
+            atendimentos: 94,
+            vendasSoltos: 16,
+            vendasPlanejados: 9,
+            valorVendidoSoltos: 298000,
+            valorVendidoPlanejados: 458000,
+            valorComEspecificador: 492000,
+            itensSoltos: 68,
+            ambientesFechados: 52,
+            ambientesProjeto: 66,
+            pipelineQualifQtd: 3,
+            pipelineQualifValor: 280000,
+            perdidosQtd: 18,
+            perdidosValor: 490000,
+            metaTrimestrePct: 84,
+            perdas: [
+              { nome: 'Preço', qtd: 8, pct: 44 },
+              { nome: 'Concorrente (Planejados)', qtd: 5, pct: 28 },
+              { nome: 'Prazo', qtd: 3, pct: 17 },
+              { nome: 'Desistência / Sem retorno', qtd: 2, pct: 11 },
+            ],
+            canais: [
+              { nome: 'Showroom / Porta', total: 42, primeiro: 30, retorno: 12 },
+              { nome: 'Especificador (Arquiteto)', total: 26, primeiro: 15, retorno: 11 },
+              { nome: 'WhatsApp / Instagram', total: 18, primeiro: 14, retorno: 4 },
+              { nome: 'Indicação', total: 8, primeiro: 5, retorno: 3 },
+            ],
+          },
+          ano: {
+            atendimentos: 348,
+            vendasSoltos: 62,
+            vendasPlanejados: 34,
+            valorVendidoSoltos: 1180000,
+            valorVendidoPlanejados: 1940000,
+            valorComEspecificador: 2050000,
+            itensSoltos: 266,
+            ambientesFechados: 204,
+            ambientesProjeto: 260,
+            pipelineQualifQtd: 3,
+            pipelineQualifValor: 280000,
+            perdidosQtd: 64,
+            perdidosValor: 1840000,
+            metaTrimestrePct: 87,
+            perdas: [
+              { nome: 'Preço', qtd: 27, pct: 42 },
+              { nome: 'Concorrente (Planejados)', qtd: 18, pct: 28 },
+              { nome: 'Prazo', qtd: 11, pct: 17 },
+              { nome: 'Concorrente (Soltos)', qtd: 8, pct: 13 },
+            ],
+            canais: [
+              { nome: 'Showroom / Porta', total: 156, primeiro: 112, retorno: 44 },
+              { nome: 'Especificador (Arquiteto)', total: 98, primeiro: 55, retorno: 43 },
+              { nome: 'WhatsApp / Instagram', total: 64, primeiro: 50, retorno: 14 },
+              { nome: 'Indicação', total: 30, primeiro: 19, retorno: 11 },
+            ],
+          },
+        },
+        oportunidades: [
+          { cliente: 'Carol e Leo', espec: 'Arq. Camila Mendes', seg: 'moveis_soltos', prod: 'Sofá Retrátil M600 + 2 Poltronas', origem: 'Showroom', etapa: 'Em Negociação', temp: 'quente', valor: 48500, followup: 'Amanhã (03/12)' },
+          { cliente: 'Carol e Leo', espec: 'Arq. Camila Mendes', seg: 'moveis_planejados', prod: 'Cozinha + Suíte Master (6/6 amb.)', origem: 'Showroom', etapa: 'Em Negociação', temp: 'quente', valor: 96000, followup: 'Hoje (Atrasado 1d)' },
+          { cliente: 'Matheus e Duda', espec: 'Cliente Direto', seg: 'moveis_soltos', prod: 'Mesa Jantar 180Ø + 6 Cadeiras', origem: 'Instagram', etapa: 'Orçamento Enviado', temp: 'morno', valor: 34000, followup: '08/12' },
+          { cliente: 'Dra. Juliana Silveira', espec: 'Studio Alexandre', seg: 'moveis_planejados', prod: 'Apto Completo (5 amb. no projeto)', origem: 'Especificador', etapa: 'Em Projeto 3D', temp: 'qualif', valor: 120000, followup: '10/12' },
+          { cliente: 'Henrique Bastos', espec: 'Cliente Direto', seg: 'moveis_soltos', prod: 'Aparador + Buffet Laca', origem: 'WhatsApp', etapa: 'Orçamento Enviado', temp: 'frio', valor: 22000, followup: '18/12' },
+          { cliente: 'Família Nogueira', espec: 'Arq. Paula Lima', seg: 'moveis_planejados', prod: 'Gourmet + Home (4/5 amb. fechados)', origem: 'Especificador', etapa: 'Fechado / Vendido', temp: 'vendido', valor: 84000, followup: '—' },
+          { cliente: 'Ricardo Almeida', espec: 'Cliente Direto', seg: 'moveis_soltos', prod: 'Sofá Living 3,20m', origem: 'Showroom', etapa: 'Perdido (Preço)', temp: 'perdido', valor: 29000, followup: '—' },
+        ],
+      },
+      {
+        id: 'sandra',
+        nome: 'Sandra Oliveira',
+        iniciais: 'SO',
+        pos: '2ª da vez',
+        status: 'Em Atendimento',
+        metaMes: 260000,
+        metaTrimestre: 780000,
+        metaAno: 3120000,
+        periodos: {
+          mes: {
+            atendimentos: 28,
+            vendasSoltos: 4,
+            vendasPlanejados: 2,
+            valorVendidoSoltos: 64000,
+            valorVendidoPlanejados: 86000,
+            valorComEspecificador: 78000,
+            itensSoltos: 12,
+            ambientesFechados: 8,
+            ambientesProjeto: 16,
+            pipelineQualifQtd: 2,
+            pipelineQualifValor: 175000,
+            perdidosQtd: 7,
+            perdidosValor: 195000,
+            metaTrimestrePct: 68,
+            perdas: [
+              { nome: 'Concorrente (Planejados)', qtd: 3, pct: 43 },
+              { nome: 'Preço', qtd: 2, pct: 29 },
+              { nome: 'Desistência / Sem retorno', qtd: 2, pct: 28 },
+            ],
+            canais: [
+              { nome: 'Showroom / Porta', total: 15, primeiro: 12, retorno: 3 },
+              { nome: 'WhatsApp / Instagram', total: 7, primeiro: 6, retorno: 1 },
+              { nome: 'Especificador (Arquiteto)', total: 4, primeiro: 2, retorno: 2 },
+              { nome: 'Indicação', total: 2, primeiro: 1, retorno: 1 },
+            ],
+          },
+          trimestre: {
+            atendimentos: 80,
+            vendasSoltos: 12,
+            vendasPlanejados: 6,
+            valorVendidoSoltos: 195000,
+            valorVendidoPlanejados: 272000,
+            valorComEspecificador: 240000,
+            itensSoltos: 37,
+            ambientesFechados: 25,
+            ambientesProjeto: 48,
+            pipelineQualifQtd: 2,
+            pipelineQualifValor: 175000,
+            perdidosQtd: 20,
+            perdidosValor: 540000,
+            metaTrimestrePct: 60,
+            perdas: [
+              { nome: 'Concorrente (Planejados)', qtd: 9, pct: 45 },
+              { nome: 'Preço', qtd: 6, pct: 30 },
+              { nome: 'Desistência / Sem retorno', qtd: 5, pct: 25 },
+            ],
+            canais: [
+              { nome: 'Showroom / Porta', total: 44, primeiro: 34, retorno: 10 },
+              { nome: 'WhatsApp / Instagram', total: 20, primeiro: 16, retorno: 4 },
+              { nome: 'Especificador (Arquiteto)', total: 11, primeiro: 6, retorno: 5 },
+              { nome: 'Indicação', total: 5, primeiro: 3, retorno: 2 },
+            ],
+          },
+          ano: {
+            atendimentos: 295,
+            vendasSoltos: 46,
+            vendasPlanejados: 22,
+            valorVendidoSoltos: 760000,
+            valorVendidoPlanejados: 1120000,
+            valorComEspecificador: 960000,
+            itensSoltos: 142,
+            ambientesFechados: 90,
+            ambientesProjeto: 172,
+            pipelineQualifQtd: 2,
+            pipelineQualifValor: 175000,
+            perdidosQtd: 72,
+            perdidosValor: 1910000,
+            metaTrimestrePct: 60,
+            perdas: [
+              { nome: 'Concorrente (Planejados)', qtd: 31, pct: 43 },
+              { nome: 'Preço', qtd: 24, pct: 33 },
+              { nome: 'Desistência / Sem retorno', qtd: 17, pct: 24 },
+            ],
+            canais: [
+              { nome: 'Showroom / Porta', total: 160, primeiro: 124, retorno: 36 },
+              { nome: 'WhatsApp / Instagram', total: 75, primeiro: 61, retorno: 14 },
+              { nome: 'Especificador (Arquiteto)', total: 41, primeiro: 22, retorno: 19 },
+              { nome: 'Indicação', total: 19, primeiro: 12, retorno: 7 },
+            ],
+          },
+        },
+        oportunidades: [
+          { cliente: 'Marcos & Beatriz', espec: 'Cliente Direto', seg: 'moveis_planejados', prod: 'Cozinha + Lavanderia (2/6 amb.)', origem: 'Showroom', etapa: 'Em Negociação', temp: 'quente', valor: 52000, followup: 'Amanhã (03/12)' },
+          { cliente: 'Patrícia Gomes', espec: 'Arq. Renata Dias', seg: 'moveis_soltos', prod: 'Mesa de Centro + Tapete', origem: 'WhatsApp', etapa: 'Orçamento Enviado', temp: 'morno', valor: 18500, followup: '06/12' },
+          { cliente: 'Bruno Ferreira', espec: 'Cliente Direto', seg: 'moveis_planejados', prod: 'Casa Condomínio (7 amb. projeto)', origem: 'Showroom', etapa: 'Briefing', temp: 'qualif', valor: 110000, followup: '09/12' },
+          { cliente: 'Cláudia Pires', espec: 'Cliente Direto', seg: 'moveis_soltos', prod: 'Cama King + Cabeceira', origem: 'Showroom', etapa: 'Orçamento Enviado', temp: 'frio', valor: 15800, followup: '20/12' },
+          { cliente: 'Eduardo Lima', espec: 'Cliente Direto', seg: 'moveis_planejados', prod: 'Closet + Home (Fechado)', origem: 'Indicação', etapa: 'Fechado / Vendido', temp: 'vendido', valor: 48000, followup: '—' },
+        ],
+      },
+      {
+        id: 'mariana',
+        nome: 'Mariana Costa',
+        iniciais: 'MC',
+        pos: '3ª da vez',
+        status: 'Disponível na Fila',
+        metaMes: 280000,
+        metaTrimestre: 840000,
+        metaAno: 3360000,
+        periodos: {
+          mes: {
+            atendimentos: 25,
+            vendasSoltos: 6,
+            vendasPlanejados: 2,
+            valorVendidoSoltos: 122000,
+            valorVendidoPlanejados: 118000,
+            valorComEspecificador: 170000,
+            itensSoltos: 28,
+            ambientesFechados: 13,
+            ambientesProjeto: 15,
+            pipelineQualifQtd: 2,
+            pipelineQualifValor: 210000,
+            perdidosQtd: 4,
+            perdidosValor: 98000,
+            metaTrimestrePct: 91,
+            perdas: [
+              { nome: 'Prazo', qtd: 2, pct: 50 },
+              { nome: 'Preço', qtd: 2, pct: 50 },
+            ],
+            canais: [
+              { nome: 'Especificador (Arquiteto)', total: 11, primeiro: 6, retorno: 5 },
+              { nome: 'Showroom / Porta', total: 9, primeiro: 7, retorno: 2 },
+              { nome: 'Indicação', total: 5, primeiro: 3, retorno: 2 },
+            ],
+          },
+          trimestre: {
+            atendimentos: 76,
+            vendasSoltos: 18,
+            vendasPlanejados: 7,
+            valorVendidoSoltos: 365000,
+            valorVendidoPlanejados: 400000,
+            valorComEspecificador: 540000,
+            itensSoltos: 82,
+            ambientesFechados: 45,
+            ambientesProjeto: 52,
+            pipelineQualifQtd: 2,
+            pipelineQualifValor: 210000,
+            perdidosQtd: 12,
+            perdidosValor: 310000,
+            metaTrimestrePct: 91,
+            perdas: [
+              { nome: 'Prazo', qtd: 6, pct: 50 },
+              { nome: 'Preço', qtd: 4, pct: 33 },
+              { nome: 'Concorrente (Soltos)', qtd: 2, pct: 17 },
+            ],
+            canais: [
+              { nome: 'Especificador (Arquiteto)', total: 34, primeiro: 19, retorno: 15 },
+              { nome: 'Showroom / Porta', total: 28, primeiro: 21, retorno: 7 },
+              { nome: 'Indicação', total: 14, primeiro: 9, retorno: 5 },
+            ],
+          },
+          ano: {
+            atendimentos: 284,
+            vendasSoltos: 66,
+            vendasPlanejados: 26,
+            valorVendidoSoltos: 1380000,
+            valorVendidoPlanejados: 1520000,
+            valorComEspecificador: 2100000,
+            itensSoltos: 304,
+            ambientesFechados: 168,
+            ambientesProjeto: 194,
+            pipelineQualifQtd: 2,
+            pipelineQualifValor: 210000,
+            perdidosQtd: 44,
+            perdidosValor: 1120000,
+            metaTrimestrePct: 86,
+            perdas: [
+              { nome: 'Prazo', qtd: 19, pct: 43 },
+              { nome: 'Preço', qtd: 16, pct: 36 },
+              { nome: 'Concorrente (Soltos)', qtd: 9, pct: 21 },
+            ],
+            canais: [
+              { nome: 'Especificador (Arquiteto)', total: 126, primeiro: 70, retorno: 56 },
+              { nome: 'Showroom / Porta', total: 105, primeiro: 78, retorno: 27 },
+              { nome: 'Indicação', total: 53, primeiro: 34, retorno: 19 },
+            ],
+          },
+        },
+        oportunidades: [
+          { cliente: 'André & Camila', espec: 'Arq. Roberto Vaz', seg: 'moveis_soltos', prod: 'Área Externa Completa (8 peças)', origem: 'Especificador', etapa: 'Em Negociação', temp: 'quente', valor: 74000, followup: 'Hoje' },
+          { cliente: 'Fernanda Rocha', espec: 'Arq. Roberto Vaz', seg: 'moveis_planejados', prod: 'Suíte + Closet (4/4 amb.)', origem: 'Especificador', etapa: 'Orçamento Enviado', temp: 'morno', valor: 68000, followup: '07/12' },
+          { cliente: 'Lucas Prado', espec: 'Cliente Direto', seg: 'moveis_planejados', prod: 'Apto Jardins (6 amb. projeto)', origem: 'Indicação', etapa: 'Fila de Projeto', temp: 'qualif', valor: 140000, followup: '11/12' },
+          { cliente: 'Sofia Martins', espec: 'Cliente Direto', seg: 'moveis_soltos', prod: 'Sofá Modular + Poltrona', origem: 'Showroom', etapa: 'Fechado / Vendido', temp: 'vendido', valor: 41000, followup: '—' },
+        ],
+      },
+    ]
+
+    let vendedorAtualId = 'livia'
+    let tempFiltroAtual = 'todos'
+
+    function switchTab(tab) {
+      document.getElementById('view-vendedor').classList.toggle('hidden', tab !== 'vendedor')
+      document.getElementById('view-metas').classList.toggle('hidden', tab !== 'metas')
+      document.getElementById('tab-vendedor').classList.toggle('active', tab === 'vendedor')
+      document.getElementById('tab-metas').classList.toggle('active', tab === 'metas')
+      if (tab === 'metas') {
+        renderMetas()
+      }
+    }
+
+    function renderListaVendedores() {
+      const wrap = document.getElementById('vendedor-list')
+      wrap.innerHTML = VENDEDORES.map((v) => {
+        const pm = v.periodos.mes
+        const vendido = pm.valorVendidoSoltos + pm.valorVendidoPlanejados
+        const pct = Math.min(100, Math.round((vendido / v.metaMes) * 100))
+        return `
+          <button class="vendedor-item ${v.id === vendedorAtualId ? 'selected' : ''}" onclick="selecionarVendedor('${v.id}')">
+            <div class="vendedor-top">
+              <span class="vendedor-name">${v.nome}</span>
+              <span class="pos-badge">${v.pos}</span>
+            </div>
+            <div class="vendedor-meta-mini">
+              <span>${pm.atendimentos} atend. • ${pm.vendasSoltos + pm.vendasPlanejados} vendas</span>
+              <strong>${pct}% meta</strong>
+            </div>
+            <div class="mini-bar"><span style="width:${pct}%"></span></div>
+          </button>
+        `
+      }).join('')
+    }
+
+    function selecionarVendedor(id) {
+      vendedorAtualId = id
+      tempFiltroAtual = 'todos'
+      renderListaVendedores()
+      renderVendedor()
+    }
+
+    function setTempFiltro(temp) {
+      tempFiltroAtual = tempFiltroAtual === temp && temp !== 'todos' ? 'todos' : temp
+      renderVendedor()
+    }
+
+    function renderVendedor() {
+      const v = VENDEDORES.find((x) => x.id === vendedorAtualId) || VENDEDORES[0]
+      const periodo = document.getElementById('filtro-periodo').value
+      const seg = document.getElementById('filtro-segmento').value
+      const d = v.periodos[periodo]
+
+      document.getElementById('v-avatar').textContent = v.iniciais
+      document.getElementById('v-nome').textContent = v.nome
+      document.getElementById('v-status-pill').textContent = v.status
+
+      const vendasSoltos = seg === 'moveis_planejados' ? 0 : d.vendasSoltos
+      const vendasPlan = seg === 'moveis_soltos' ? 0 : d.vendasPlanejados
+      const totalVendas = vendasSoltos + vendasPlan
+      const vendido =
+        (seg === 'moveis_planejados' ? 0 : d.valorVendidoSoltos) +
+        (seg === 'moveis_soltos' ? 0 : d.valorVendidoPlanejados)
+
+      const metaBase = periodo === 'mes' ? v.metaMes : periodo === 'trimestre' ? v.metaTrimestre : v.metaAno
+      const metaAlvo = seg === 'moveis_soltos' ? Math.round(metaBase * 0.45) : seg === 'moveis_planejados' ? Math.round(metaBase * 0.55) : metaBase
+      const pctMeta = metaAlvo > 0 ? (vendido / metaAlvo) * 100 : 0
+      const falta = Math.max(0, metaAlvo - vendido)
+
+      // Orçamentos abertos por temperatura a partir das oportunidades filtradas
+      const opsSeg = v.oportunidades.filter((o) => seg === 'todos' || o.seg === seg)
+      const calcTemp = (key) => {
+        const list = opsSeg.filter((o) => o.temp === key)
+        return { qtd: list.length, valor: list.reduce((s, o) => s + o.valor, 0) }
+      }
+      const q = calcTemp('quente')
+      const m = calcTemp('morno')
+      const f = calcTemp('frio')
+      const projecao = vendido + q.valor * 0.8 + m.valor * 0.3 + f.valor * 0.05
+
+      document.getElementById('m-periodo-lbl').textContent =
+        periodo === 'mes' ? 'Meta do Mês (Valor Fechado)' : periodo === 'trimestre' ? 'Meta do Trimestre (Valor Fechado)' : 'Meta Anual (Valor Fechado)'
+      document.getElementById('m-pct').textContent = pctMeta.toFixed(1).replace('.', ',') + '%'
+      document.getElementById('m-bar').style.width = Math.min(100, pctMeta) + '%'
+      document.getElementById('m-fechado').textContent = fmtBRL(vendido)
+      document.getElementById('m-alvo').textContent = fmtBRL(metaAlvo)
+      document.getElementById('m-falta').textContent = fmtBRL(falta)
+      document.getElementById('m-ritmo').textContent = `Acompanhamento trimestral: ${d.metaTrimestrePct}% atingida`
+      document.getElementById('m-projecao').textContent = fmtBRL(projecao)
+
+      const atendimentos = seg === 'todos' ? d.atendimentos : Math.max(totalVendas + 2, Math.round(d.atendimentos * (seg === 'moveis_soltos' ? 0.65 : 0.35)))
+      const convPct = atendimentos > 0 ? (totalVendas / atendimentos) * 100 : 0
+      const ticket = totalVendas > 0 ? vendido / totalVendas : 0
+      const itensPorVenda = d.vendasSoltos > 0 ? d.itensSoltos / d.vendasSoltos : 0
+      const ambPorVenda = d.vendasPlanejados > 0 ? d.ambientesFechados / d.vendasPlanejados : 0
+      const aprovAmb = d.ambientesProjeto > 0 ? (d.ambientesFechados / d.ambientesProjeto) * 100 : 0
+      const especPct = vendido > 0 ? Math.min(100, (d.valorComEspecificador / (d.valorVendidoSoltos + d.valorVendidoPlanejados)) * 100) : 0
+
+      document.getElementById('k-conversao').textContent = convPct.toFixed(1).replace('.', ',') + '%'
+      document.getElementById('k-conversao-det').textContent = `${totalVendas} vendas ÷ ${atendimentos} atendimentos`
+
+      document.getElementById('k-ticket').textContent = fmtBRL(ticket)
+      document.getElementById('k-ticket-det').textContent = `${fmtBRL(vendido)} ÷ ${totalVendas} vendas`
+
+      document.getElementById('k-itens').textContent = itensPorVenda.toFixed(1).replace('.', ',') + ' peças'
+      document.getElementById('k-itens-det').textContent = `${d.itensSoltos} peças ÷ ${d.vendasSoltos} vendas de Soltos`
+
+      document.getElementById('k-ambientes').textContent = ambPorVenda.toFixed(1).replace('.', ',') + ' amb.'
+      document.getElementById('k-ambientes-det').textContent = `${d.ambientesFechados} amb. fechados ÷ ${d.vendasPlanejados} vendas`
+
+      document.getElementById('k-aprov-amb').textContent = aprovAmb.toFixed(1).replace('.', ',') + '%'
+      document.getElementById('k-aprov-amb-det').innerHTML = `<strong>${d.ambientesFechados} ambientes fechados</strong> ÷ <strong>${d.ambientesProjeto} ambientes nos projetos</strong>`
+
+      document.getElementById('k-qualif-val').textContent = fmtBRL(d.pipelineQualifValor)
+      document.getElementById('k-qualif-det').textContent = `${d.pipelineQualifQtd} leads Planejados qualificados (antes do orçamento 3D final)`
+
+      document.getElementById('k-espec-pct').textContent = especPct.toFixed(1).replace('.', ',') + '%'
+      document.getElementById('k-espec-det').textContent = `${fmtBRL(d.valorComEspecificador)} vendidos com arquiteto/designer`
+
+      // Cards de Temperatura + Perdidos
+      const cardsTemp = [
+        { key: 'quente', label: 'Quente (80%)', cor: '#dc2626', qtd: q.qtd, val: q.valor, sub: `Previsão: ${fmtBRL(q.valor * 0.8)}` },
+        { key: 'morno', label: 'Morno (30%)', cor: '#f59e0b', qtd: m.qtd, val: m.valor, sub: `Previsão: ${fmtBRL(m.valor * 0.3)}` },
+        { key: 'frio', label: 'Frio (5%)', cor: '#3b82f6', qtd: f.qtd, val: f.valor, sub: `Previsão: ${fmtBRL(f.valor * 0.05)}` },
+        { key: 'perdido', label: 'Perdidos', cor: '#64748b', qtd: d.perdidosQtd, val: d.perdidosValor, sub: 'No período selecionado' },
+      ]
+      document.getElementById('temp-grid').innerHTML = cardsTemp
+        .map(
+          (c) => `
+          <button class="temp-card ${tempFiltroAtual === c.key ? 'active' : ''}" onclick="setTempFiltro('${c.key}')">
+            <div class="temp-title">
+              <span><span class="temp-dot" style="background:${c.cor}"></span>${c.label}</span>
+              <span style="font-size:11px;color:var(--muted);">${c.qtd} ${c.qtd === 1 ? 'orç.' : 'orçs.'}</span>
+            </div>
+            <div class="temp-val">${fmtBRL(c.val)}</div>
+            <div class="temp-sub">${c.sub}</div>
+          </button>
+        `
+        )
+        .join('')
+
+      // Rankings
+      document.getElementById('rank-perdas').innerHTML = d.perdas
+        .map(
+          (p) => `
+          <div class="bar-row">
+            <div class="bar-row-head">
+              <span>${p.nome}</span>
+              <strong>${p.qtd} (${p.pct}%)</strong>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${p.pct}%;background:#e11d48;"></div></div>
+          </div>
+        `
+        )
+        .join('')
+
+      const maxCanal = Math.max(...d.canais.map((c) => c.total), 1)
+      document.getElementById('rank-canais').innerHTML = d.canais
+        .map(
+          (c) => `
+          <div class="bar-row">
+            <div class="bar-row-head">
+              <span>${c.nome}</span>
+              <span style="font-size:11px;color:var(--muted);"><strong style="color:var(--text);">${c.total}</strong> (${c.primeiro} 1º atend. • ${c.retorno} ret.)</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.round((c.total / maxCanal) * 100)}%;background:#b45309;"></div></div>
+          </div>
+        `
+        )
+        .join('')
+
+      renderTabela()
+    }
+
+    function renderTabela() {
+      const v = VENDEDORES.find((x) => x.id === vendedorAtualId) || VENDEDORES[0]
+      const seg = document.getElementById('filtro-segmento').value
+      const busca = (document.getElementById('busca-tabela').value || '').toLowerCase()
+
+      const rows = v.oportunidades.filter((o) => {
+        if (seg !== 'todos' && o.seg !== seg) return false
+        if (tempFiltroAtual !== 'todos' && o.temp !== tempFiltroAtual) return false
+        if (
+          busca &&
+          !o.cliente.toLowerCase().includes(busca) &&
+          !o.prod.toLowerCase().includes(busca) &&
+          !o.espec.toLowerCase().includes(busca)
+        ) {
+          return false
+        }
+        return true
+      })
+
+      document.getElementById('tbl-count').textContent = `(${rows.length} registros)`
+
+      const badgeTemp = (t) => {
+        if (t === 'quente') return '<span class="badge badge-quente">● Quente</span>'
+        if (t === 'morno') return '<span class="badge badge-morno">● Morno</span>'
+        if (t === 'frio') return '<span class="badge badge-frio">● Frio</span>'
+        if (t === 'vendido') return '<span class="badge badge-vendido">✓ Vendido</span>'
+        if (t === 'perdido') return '<span class="badge badge-perdido">✕ Perdido</span>'
+        return '<span class="badge badge-qualif">★ Estimado (Qualif.)</span>'
+      }
+
+      document.getElementById('tabela-body').innerHTML =
+        rows.length === 0
+          ? '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">Nenhum registro para o filtro selecionado.</td></tr>'
+          : rows
+              .map(
+                (o) => `
+            <tr>
+              <td>
+                <div style="font-weight:700;">${o.cliente}</div>
+                <div style="font-size:11px;color:var(--muted);">${o.espec}</div>
+              </td>
+              <td>
+                <span class="seg-pill ${o.seg === 'moveis_soltos' ? 'seg-soltos' : 'seg-planejados'}">
+                  ${o.seg === 'moveis_soltos' ? 'Soltos' : 'Planejados'}
+                </span>
+              </td>
+              <td>${o.prod}</td>
+              <td>${o.origem}</td>
+              <td>${o.etapa}</td>
+              <td>${badgeTemp(o.temp)}</td>
+              <td style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums;">${fmtBRL(o.valor)}</td>
+              <td style="font-size:11px;${o.followup.includes('Atrasado') ? 'color:#be123c;font-weight:700;' : 'color:var(--muted);'}">${o.followup}</td>
+            </tr>
+          `
+              )
+              .join('')
+    }
+
+    function exportarCsvSimulado() {
+      alert('No Plannit real (Etapa 06A), este botão baixa a visão planilhada filtrada do vendedor em CSV/XLSX.')
+    }
+
+    // =========================================================
+    // ABA 2: METAS SAZONAIS + EMPRESA VS EQUIPE
+    // =========================================================
+    const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+
+    // Dados mensais editáveis (Soltos e Planejados)
+    const metasState = {
+      empresa: [
+        { soltos: 350000, plan: 450000 },
+        { soltos: 350000, plan: 450000 },
+        { soltos: 360000, plan: 440000 },
+        { soltos: 400000, plan: 500000 },
+        { soltos: 400000, plan: 500000 },
+        { soltos: 400000, plan: 500000 },
+        { soltos: 420000, plan: 520000 },
+        { soltos: 420000, plan: 520000 },
+        { soltos: 420000, plan: 500000 },
+        { soltos: 380000, plan: 470000 },
+        { soltos: 360000, plan: 440000 },
+        { soltos: 210000, plan: 240000 }, // Dezembro sazonal mais baixo
+      ],
+      equipe: [
+        { soltos: 525000, plan: 675000 },
+        { soltos: 525000, plan: 675000 },
+        { soltos: 540000, plan: 660000 },
+        { soltos: 600000, plan: 750000 },
+        { soltos: 600000, plan: 750000 },
+        { soltos: 600000, plan: 750000 },
+        { soltos: 630000, plan: 780000 },
+        { soltos: 630000, plan: 780000 },
+        { soltos: 630000, plan: 750000 },
+        { soltos: 570000, plan: 705000 },
+        { soltos: 540000, plan: 660000 },
+        { soltos: 315000, plan: 360000 },
+      ],
+      realizado: [
+        { soltos: 370000, plan: 460000 },
+        { soltos: 310000, plan: 420000 },
+        { soltos: 390000, plan: 495000 },
+        { soltos: 430000, plan: 515000 },
+        { soltos: 385000, plan: 480000 },
+        { soltos: 410000, plan: 540000 },
+        { soltos: 455000, plan: 560000 },
+        { soltos: 405000, plan: 490000 },
+        { soltos: 440000, plan: 530000 },
+        { soltos: 395000, plan: 465000 },
+        { soltos: 380000, plan: 455000 },
+        { soltos: 165000, plan: 195000 }, // Mês atual parcial
+      ],
+      previsaoDez: 485000,
+    }
+
+    function trocarAlvoMeta() {
+      const alvo = document.getElementById('alvo-meta-select').value
+      const soma = metasState[alvo].reduce((s, m) => s + m.soltos + m.plan, 0)
+      document.getElementById('input-meta-anual').value = soma
+      renderMetas()
+    }
+
+    function distribuirIgual() {
+      const alvo = document.getElementById('alvo-meta-select').value
+      const anual = Number(document.getElementById('input-meta-anual').value) || 0
+      const mensal = Math.round(anual / 12)
+      metasState[alvo] = MESES.map(() => ({
+        soltos: Math.round(mensal * 0.45),
+        plan: mensal - Math.round(mensal * 0.45),
+      }))
+      renderMetas()
+    }
+
+    function aplicarPesosSazonais() {
+      const alvo = document.getElementById('alvo-meta-select').value
+      const anual = Number(document.getElementById('input-meta-anual').value) || 0
+      const pesos = [
+        Number(document.getElementById('w-q1').value) || 0,
+        Number(document.getElementById('w-q2').value) || 0,
+        Number(document.getElementById('w-q3').value) || 0,
+        Number(document.getElementById('w-q4').value) || 0,
+      ]
+      const somaPesos = pesos.reduce((a, b) => a + b, 0)
+      if (somaPesos <= 0) return
+
+      metasState[alvo] = MESES.map((_, idx) => {
+        const qIdx = Math.floor(idx / 3)
+        let mensal = Math.round((anual * (pesos[qIdx] / somaPesos)) / 3)
+        // Em Dezembro (idx === 11), demonstra redução sazonal redistribuída em Out/Nov
+        if (idx === 9 || idx === 10) mensal = Math.round(mensal * 1.12)
+        if (idx === 11) mensal = Math.round(mensal * 0.76)
+        const soltos = Math.round(mensal * 0.45)
+        return { soltos, plan: mensal - soltos }
+      })
+      renderMetas()
+    }
+
+    function atualizarCelulaMeta(idx, campo, valor) {
+      const alvo = document.getElementById('alvo-meta-select').value
+      metasState[alvo][idx][campo] = Math.max(0, Number(valor) || 0)
+      renderMetas(false)
+    }
+
+    function renderMetas(reRenderInputs = true) {
+      const empTotal = metasState.empresa.reduce((s, m) => s + m.soltos + m.plan, 0)
+      const eqTotal = metasState.equipe.reduce((s, m) => s + m.soltos + m.plan, 0)
+      const realTotal = metasState.realizado.reduce((s, m) => s + m.soltos + m.plan, 0)
+
+      document.getElementById('meta-emp-total').textContent = fmtBRL(empTotal)
+      document.getElementById('meta-eq-total').textContent = fmtBRL(eqTotal)
+      const folga = empTotal > 0 ? ((eqTotal - empTotal) / empTotal) * 100 : 0
+      document.getElementById('meta-folga-txt').textContent =
+        folga >= 0
+          ? `Folga estratégica intencional: +${folga.toFixed(1).replace('.', ',')}% acima da meta global`
+          : `Atenção: soma da equipe está ${Math.abs(folga).toFixed(1).replace('.', ',')}% abaixo da meta global`
+
+      document.getElementById('meta-real-total').textContent = fmtBRL(realTotal)
+      document.getElementById('meta-real-pct').textContent = `${((realTotal / Math.max(1, empTotal)) * 100).toFixed(1).replace('.', ',')}% da Meta Empresa • ${((realTotal / Math.max(1, eqTotal)) * 100).toFixed(1).replace('.', ',')}% da Meta Equipe`
+
+      renderGraficoMetas()
+
+      if (reRenderInputs) {
+        const alvo = document.getElementById('alvo-meta-select').value
+        const list = metasState[alvo]
+        document.getElementById('grade-metas-body').innerHTML = MESES.map((mes, i) => {
+          const m = list[i]
+          const r = metasState.realizado[i]
+          const totalM = m.soltos + m.plan
+          const totalR = r.soltos + r.plan
+          const pct = totalM > 0 ? (totalR / totalM) * 100 : 0
+          const acima = totalR >= totalM
+          return `
+            <tr>
+              <td><strong>${mes}/2026</strong></td>
+              <td>${Math.floor(i / 3) + 1}º Trim</td>
+              <td style="text-align:right;">
+                <input class="month-input" type="number" step="10000" value="${m.soltos}" onchange="atualizarCelulaMeta(${i}, 'soltos', this.value)" />
+              </td>
+              <td style="text-align:right;">
+                <input class="month-input" type="number" step="10000" value="${m.plan}" onchange="atualizarCelulaMeta(${i}, 'plan', this.value)" />
+              </td>
+              <td style="text-align:right;font-weight:700;" id="m-tot-${i}">${fmtBRL(totalM)}</td>
+              <td style="text-align:right;">${fmtBRL(totalR)}</td>
+              <td style="text-align:right;font-weight:700;color:${acima ? '#047857' : '#be123c'};" id="m-pct-${i}">
+                ${pct.toFixed(1).replace('.', ',')}%
+              </td>
+              <td style="text-align:right;font-size:11px;color:var(--muted);">
+                ${i === 11 ? `<strong style="color:#047857;">${fmtBRL(metasState.previsaoDez)}</strong> (em aberto)` : 'Mês encerrado'}
+              </td>
+            </tr>
+          `
+        }).join('')
+      } else {
+        const alvo = document.getElementById('alvo-meta-select').value
+        const list = metasState[alvo]
+        MESES.forEach((_, i) => {
+          const totalM = list[i].soltos + list[i].plan
+          const totalR = metasState.realizado[i].soltos + metasState.realizado[i].plan
+          const pct = totalM > 0 ? (totalR / totalM) * 100 : 0
+          const elT = document.getElementById(`m-tot-${i}`)
+          const elP = document.getElementById(`m-pct-${i}`)
+          if (elT) elT.textContent = fmtBRL(totalM)
+          if (elP) {
+            elP.textContent = pct.toFixed(1).replace('.', ',') + '%'
+            elP.style.color = totalR >= totalM ? '#047857' : '#be123c'
+          }
+        })
+      }
+    }
+
+    function renderGraficoMetas() {
+      const refKey = document.getElementById('linha-ref-select').value
+      const metas = metasState[refKey].map((m) => m.soltos + m.plan)
+      const realizados = metasState.realizado.map((r) => r.soltos + r.plan)
+      const maxVal = Math.max(...metas, ...realizados, 1) * 1.15
+
+      const W = 980
+      const H = 260
+      const padL = 68
+      const padR = 20
+      const padT = 20
+      const padB = 34
+      const plotW = W - padL - padR
+      const plotH = H - padT - padB
+      const stepX = plotW / 12
+      const barW = Math.min(34, stepX * 0.52)
+
+      const yOf = (val) => padT + plotH - (val / maxVal) * plotH
+
+      // Grid horizontal
+      let gridSvg = ''
+      for (let g = 0; g <= 4; g++) {
+        const val = (maxVal / 4) * g
+        const y = yOf(val)
+        gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#ece7df" stroke-width="1" />`
+        gridSvg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#78716c">${(val / 1000).toFixed(0)}k</text>`
+      }
+
+      // Barras empilhadas (Soltos + Planejados)
+      let barsSvg = ''
+      const linePts = []
+      MESES.forEach((mes, i) => {
+        const cx = padL + stepX * i + stepX / 2
+        const r = metasState.realizado[i]
+        const hSoltos = (r.soltos / maxVal) * plotH
+        const hPlan = (r.plan / maxVal) * plotH
+        const ySoltos = padT + plotH - hSoltos
+        const yPlan = ySoltos - hPlan
+
+        barsSvg += `<rect x="${cx - barW / 2}" y="${ySoltos}" width="${barW}" height="${hSoltos}" rx="2" fill="#d97706" opacity="0.88" />`
+        barsSvg += `<rect x="${cx - barW / 2}" y="${yPlan}" width="${barW}" height="${hPlan}" rx="3" fill="#4f46e5" opacity="0.88" />`
+        barsSvg += `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="11" font-weight="600" fill="#57534e">${mes}</text>`
+
+        const yMeta = yOf(metas[i])
+        linePts.push({ x: cx, y: yMeta, bateu: r.soltos + r.plan >= metas[i], meta: metas[i] })
+      })
+
+      const pathD = linePts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+      const dotsSvg = linePts
+        .map(
+          (p) =>
+            `<circle cx="${p.x}" cy="${p.y}" r="5" fill="${p.bateu ? '#10b981' : '#e11d48'}" stroke="#fff" stroke-width="2"><title>Meta: ${fmtBRL(p.meta)}</title></circle>`
+        )
+        .join('')
+
+      document.getElementById('chart-container').innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:680px;height:auto;display:block;">
+          ${gridSvg}
+          ${barsSvg}
+          <path d="${pathD}" fill="none" stroke="#1c1917" stroke-width="2.5" stroke-dasharray="6 4" />
+          ${dotsSvg}
+        </svg>
+      `
+    }
+
+    // Init
+    renderListaVendedores()
+    renderVendedor()
+  </script>
+</body>
+</html>

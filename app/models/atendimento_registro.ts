@@ -5,6 +5,8 @@ import User from '#models/user'
 import Lead from '#models/lead'
 import Cliente from '#models/cliente'
 import Arquiteto from '#models/arquiteto'
+import CategoriaProdutoCatalogo from '#models/categoria_produto_catalogo'
+import MotivoPerdaCatalogo from '#models/motivo_perda_catalogo'
 
 export enum TipoAtendimentoPorta {
   PORTA_NOVO = 'porta_novo',
@@ -98,4 +100,19 @@ export default class AtendimentoRegistro extends AtendimentoRegistroSchema {
     foreignKey: 'arquitetoId',
   })
   declare arquiteto: BelongsTo<typeof Arquiteto>
+
+  @belongsTo(() => CategoriaProdutoCatalogo, {
+    foreignKey: 'categoriaProdutoId',
+  })
+  declare categoriaProduto: BelongsTo<typeof CategoriaProdutoCatalogo>
+
+  @belongsTo(() => MotivoPerdaCatalogo, {
+    foreignKey: 'motivoPerdaId',
+  })
+  declare motivoPerdaCatalogo: BelongsTo<typeof MotivoPerdaCatalogo>
+
+  @belongsTo(() => User, {
+    foreignKey: 'pendenciaResolvidaPorId',
+  })
+  declare pendenciaResolvidaPor: BelongsTo<typeof User>
 }

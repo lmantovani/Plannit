@@ -1,6 +1,8 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import Lead, {
   OrigemLead,
+  SegmentoLead,
+  SEGMENTO_LEAD_LABELS,
   StatusFunil,
   STATUS_FUNIL_LABELS,
   FAIXA_ORCAMENTO_LABELS,
@@ -16,6 +18,12 @@ import OrigemLeadCatalogo from '#models/origem_lead_catalogo'
 import CampanhaLead from '#models/campanha_lead'
 import TipoCompromissoCatalogo from '#models/tipo_compromisso_catalogo'
 import CategoriaProntuarioCatalogo from '#models/categoria_prontuario_catalogo'
+import CategoriaProdutoCatalogo from '#models/categoria_produto_catalogo'
+import MotivoPerdaCatalogo from '#models/motivo_perda_catalogo'
+import AtendimentoRegistro, {
+  StatusAtendimentoRegistro,
+  TIPO_ATENDIMENTO_LABELS,
+} from '#models/atendimento_registro'
 import KanbanQuadroCatalogo from '#models/kanban_quadro_catalogo'
 import KanbanEtapaCatalogo from '#models/kanban_etapa_catalogo'
 import { StatusCompromisso } from '#models/compromisso_agenda'
@@ -24,6 +32,7 @@ import ProntuarioCliente from '#models/prontuario_cliente'
 import Projeto, { STATUS_PROJETO_LABELS, type StatusProjeto } from '#models/projeto'
 import {
   createLeadValidator,
+  criarNovaOportunidadeValidator,
   interacaoValidator,
   perderLeadValidator,
   updateStatusValidator,
@@ -38,6 +47,31 @@ export default class LeadsController {
     if (isInertia) return false
     const accept = request.header('accept') || ''
     return accept.includes('application/json') || request.ajax() || request.qs().format === 'json'
+  }
+
+  private async resolverEtapaInicialPorSegmento(segmento: string): Promise<string> {
+    if (segmento === SegmentoLead.MOVEIS_SOLTOS) {
+      const primeiraEtapaSoltos = await KanbanEtapaCatalogo.query()
+        .where('isActive', true)
+        .whereHas('quadro', (q) => q.where('slug', 'moveis_soltos').where('isActive', true))
+        .orderBy('ordem', 'asc')
+        .first()
+      return primeiraEtapaSoltos?.slug || StatusFunil.SOLTOS_ATENDIMENTO
+    }
+    return StatusFunil.NOVO_LEAD
+  }
+
+  private async resolverEtapaPerdidoPorSegmento(segmento: string): Promise<string> {
+    if (segmento === SegmentoLead.MOVEIS_SOLTOS) {
+      const etapaPerdidoSoltos = await KanbanEtapaCatalogo.query()
+        .where('isActive', true)
+        .where('tipoEstagio', 'perdido')
+        .whereHas('quadro', (q) => q.where('slug', 'moveis_soltos').where('isActive', true))
+        .orderBy('ordem', 'asc')
+        .first()
+      return etapaPerdidoSoltos?.slug || StatusFunil.SOLTOS_PERDIDO
+    }
+    return StatusFunil.PERDIDO
   }
 
   private async registrarHistoricoStatus(lead: Lead, statusDe: string | null, statusPara: string, user: User) {
@@ -67,6 +101,7 @@ export default class LeadsController {
     const search = (query.q || '').trim()
     const statusFilter = query.statusFunil
     const origemFilter = query.origem
+    const segmentoFilter = query.segmento
     const vendedorFilter = query.vendedorId ? Number(query.vendedorId) : null
 
     // Base query
@@ -87,6 +122,10 @@ export default class LeadsController {
       leadsQuery.where('origem', origemFilter)
     }
 
+    if (segmentoFilter === SegmentoLead.MOVEIS_SOLTOS || segmentoFilter === SegmentoLead.MOVEIS_PLANEJADOS) {
+      leadsQuery.where('segmento', segmentoFilter)
+    }
+
     if (search) {
       leadsQuery.where((builder) => {
         builder
@@ -94,6 +133,7 @@ export default class LeadsController {
           .orWhereILike('telefone', `%${search}%`)
           .orWhereILike('email', `%${search}%`)
           .orWhereILike('cidade', `%${search}%`)
+          .orWhereILike('produto_buscado', `%${search}%`)
       })
     }
 
@@ -101,6 +141,10 @@ export default class LeadsController {
       .preload('vendedor', (vQuery) => vQuery.select('id', 'nome', 'email'))
       .preload('qualificadoPor', (qQuery) => qQuery.select('id', 'nome', 'email'))
       .preload('arquiteto', (aQuery) => aQuery.select('id', 'nome', 'escritorio'))
+      .preload('categoriaProduto', (cpQuery) => cpQuery.select('id', 'nome', 'slug', 'segmentoPadrao'))
+      .preload('motivoPerdaCatalogo', (mpQuery) =>
+        mpQuery.select('id', 'nome', 'slug', 'familia', 'exigeConcorrente')
+      )
       .preload('projeto', (pQuery) => {
         pQuery.where('arquivado', false).preload('briefing')
       })
@@ -147,15 +191,24 @@ export default class LeadsController {
         return (
           l.statusFunil !== StatusFunil.FECHADO &&
           l.statusFunil !== StatusFunil.PERDIDO &&
-          l.statusFunil !== StatusFunil.DESQUALIFICADO
+          l.statusFunil !== StatusFunil.DESQUALIFICADO &&
+          l.statusFunil !== StatusFunil.SOLTOS_VENDIDO &&
+          l.statusFunil !== StatusFunil.SOLTOS_PERDIDO
         )
       }).length,
       fechados: rawLeads.filter(
-        (l) => etapasTipoMap[l.statusFunil] === 'ganho' || l.statusFunil === StatusFunil.FECHADO
+        (l) =>
+          etapasTipoMap[l.statusFunil] === 'ganho' ||
+          l.statusFunil === StatusFunil.FECHADO ||
+          l.statusFunil === StatusFunil.SOLTOS_VENDIDO
       ).length,
       perdidos: rawLeads.filter(
-        (l) => etapasTipoMap[l.statusFunil] === 'perdido' || l.statusFunil === StatusFunil.PERDIDO
+        (l) =>
+          etapasTipoMap[l.statusFunil] === 'perdido' ||
+          l.statusFunil === StatusFunil.PERDIDO ||
+          l.statusFunil === StatusFunil.SOLTOS_PERDIDO
       ).length,
+      descartesShowroom: rawLeads.filter((l) => Boolean(l.descarteShowroom)).length,
       estagnados: rawLeads.filter((l) => l.precisaAtencao).length,
     }
 
@@ -236,13 +289,27 @@ export default class LeadsController {
           : null,
       }))
 
+      const segmentoAtual = lead.segmento || SegmentoLead.MOVEIS_PLANEJADOS
+
       return {
         id: lead.id,
         nome: lead.nome,
-        telefone: lead.telefone,
+        telefone: lead.telefone || null,
         email: lead.email,
         cidade: lead.cidade,
         estado: lead.estado,
+        segmento: segmentoAtual,
+        segmentoLabel: SEGMENTO_LEAD_LABELS[segmentoAtual] || 'Móveis Planejados',
+        produtoBuscado: lead.produtoBuscado || null,
+        categoriaProdutoId: lead.categoriaProdutoId || null,
+        categoriaProduto: lead.categoriaProduto
+          ? {
+              id: lead.categoriaProduto.id,
+              nome: lead.categoriaProduto.nome,
+              slug: lead.categoriaProduto.slug,
+              segmentoPadrao: lead.categoriaProduto.segmentoPadrao,
+            }
+          : null,
         origem: lead.origem,
         origemDescricao: lead.origemDescricao,
         campanha: lead.campanha,
@@ -265,6 +332,18 @@ export default class LeadsController {
         qualificadoPor: lead.qualificadoPor ? { id: lead.qualificadoPor.id, nome: lead.qualificadoPor.nome } : null,
         motivoDesqualificacao: lead.motivoDesqualificacao,
         motivoPerda: lead.motivoPerda,
+        motivoPerdaId: lead.motivoPerdaId || null,
+        motivoPerdaCatalogo: lead.motivoPerdaCatalogo
+          ? {
+              id: lead.motivoPerdaCatalogo.id,
+              nome: lead.motivoPerdaCatalogo.nome,
+              slug: lead.motivoPerdaCatalogo.slug,
+              familia: lead.motivoPerdaCatalogo.familia,
+              exigeConcorrente: Boolean(lead.motivoPerdaCatalogo.exigeConcorrente),
+            }
+          : null,
+        descarteShowroom: Boolean(lead.descarteShowroom),
+        dataFechamentoPerda: lead.dataFechamentoPerda ? lead.dataFechamentoPerda.toISODate() : null,
         concorrentePerdido: lead.concorrentePerdido,
         convertidoEmCliente: lead.convertidoEmCliente,
         clienteId: lead.clienteId || null,
@@ -358,6 +437,26 @@ export default class LeadsController {
       .orderBy('ordem', 'asc')
       .orderBy('nome', 'asc')
 
+    const categoriasProdutoCatalogo = await CategoriaProdutoCatalogo.query()
+      .where('isActive', true)
+      .orderBy('ordem', 'asc')
+      .orderBy('nome', 'asc')
+
+    const motivosPerdaCatalogo = await MotivoPerdaCatalogo.query()
+      .where('isActive', true)
+      .orderBy('ordem', 'asc')
+      .orderBy('nome', 'asc')
+
+    // Pendências de cadastro pós-atendimento do vendedor logado (quando terceiro concluiu na Fila)
+    const pendenciasPosAtendimentoRows = await AtendimentoRegistro.query()
+      .where('status', StatusAtendimentoRegistro.CONCLUIDO)
+      .where('cadastro_pendente_vendedor', true)
+      .where('vendedor_id', user.id)
+      .preload('vendedor', (q) => q.select('id', 'nome'))
+      .preload('arquiteto', (q) => q.select('id', 'nome', 'escritorio'))
+      .orderBy('concluido_em', 'desc')
+      .limit(20)
+
     const clientesCatalogo = await Cliente.query()
       .where('isActive', true)
       .select('id', 'nome', 'telefone', 'email', 'arquitetoId')
@@ -406,6 +505,37 @@ export default class LeadsController {
         icone: cp.icone,
         ordem: cp.ordem,
       })),
+      categoriasProdutoCatalogo: categoriasProdutoCatalogo.map((cat) => ({
+        id: cat.id,
+        nome: cat.nome,
+        slug: cat.slug,
+        segmentoPadrao: cat.segmentoPadrao,
+        ordem: cat.ordem,
+      })),
+      motivosPerdaCatalogo: motivosPerdaCatalogo.map((mp) => ({
+        id: mp.id,
+        nome: mp.nome,
+        slug: mp.slug,
+        familia: mp.familia,
+        exigeConcorrente: Boolean(mp.exigeConcorrente),
+        ordem: mp.ordem,
+      })),
+      pendenciasPosAtendimento: pendenciasPosAtendimentoRows.map((reg) => ({
+        id: reg.id,
+        data: reg.data ? reg.data.toISODate() : null,
+        tipoAtendimento: reg.tipoAtendimento,
+        tipoAtendimentoLabel: TIPO_ATENDIMENTO_LABELS[reg.tipoAtendimento] || reg.tipoAtendimento,
+        clienteNome: reg.clienteNome,
+        clienteTelefone: reg.clienteTelefone,
+        segmento: reg.segmento || null,
+        categoriaProdutoId: reg.categoriaProdutoId || null,
+        produtoBuscado: reg.produtoBuscado || null,
+        observacao: reg.observacao || null,
+        concluidoEm: reg.concluidoEm ? reg.concluidoEm.toISO() : null,
+        arquiteto: reg.arquiteto
+          ? { id: reg.arquiteto.id, nome: reg.arquiteto.nome, escritorio: reg.arquiteto.escritorio }
+          : null,
+      })),
       kanbanQuadrosCatalogo: kanbanQuadrosCatalogo.map((q) => ({
         id: q.id,
         nome: q.nome,
@@ -429,6 +559,7 @@ export default class LeadsController {
         q: search,
         statusFunil: statusFilter || '',
         origem: origemFilter || '',
+        segmento: segmentoFilter || '',
         vendedorId: vendedorFilter || '',
       },
       isVendedor: user.perfil === PerfilUsuario.VENDEDOR,
@@ -454,8 +585,139 @@ export default class LeadsController {
       vendedorId = user.id
     }
 
-    // Especificador indicador só é vinculado quando a origem do lead é "Especificador"
-    const arquitetoId = payload.origem === OrigemLead.ARQUITETO ? payload.arquitetoId || null : null
+    const segmento = payload.segmento || SegmentoLead.MOVEIS_PLANEJADOS
+    const descarteShowroom = Boolean(payload.descarteShowroom)
+    const origemFinal = payload.origem || (descarteShowroom ? OrigemLead.SHOWROOM : OrigemLead.OUTRO)
+    const telefoneNormalizado = payload.telefone || null
+
+    if (!descarteShowroom && (!payload.nome || payload.nome.trim().length < 2)) {
+      if (this.wantsJson(request)) {
+        return response.unprocessableEntity({
+          errors: [
+            {
+              field: 'nome',
+              rule: 'required',
+              message: 'Informe o nome completo do lead (mínimo 2 caracteres).',
+            },
+          ],
+        })
+      }
+      session.flash('error', 'Informe o nome completo do lead (mínimo 2 caracteres).')
+      return response.redirect().back()
+    }
+
+    // Especificador desacoplado da origem: aceito em qualquer origem quando possuiArquiteto está ativo
+    // ou quando origem === 'arquiteto'. Se o usuário desmarcar possuiArquiteto (false), descarta arquitetoId.
+    const possuiArquitetoFinal =
+      origemFinal === OrigemLead.ARQUITETO
+        ? true
+        : payload.possuiArquiteto !== undefined
+          ? Boolean(payload.possuiArquiteto)
+          : Boolean(payload.arquitetoId)
+    const arquitetoId = possuiArquitetoFinal ? payload.arquitetoId || null : null
+
+    // Fluxo de Descarte Rápido de Showroom (Etapa 03): registra demanda não atendida sem poluir carteira/funil ativo
+    if (descarteShowroom) {
+      const motivoCatalogo = payload.motivoPerdaId
+        ? await MotivoPerdaCatalogo.query()
+            .where('id', payload.motivoPerdaId)
+            .where('isActive', true)
+            .first()
+        : null
+
+      if (!motivoCatalogo) {
+        if (this.wantsJson(request)) {
+          return response.unprocessableEntity({
+            errors: [
+              {
+                field: 'motivoPerdaId',
+                rule: 'required',
+                message: 'Selecione um motivo de descarte ativo do catálogo.',
+              },
+            ],
+          })
+        }
+        session.flash('error', 'Selecione um motivo de descarte ativo do catálogo.')
+        return response.redirect().back()
+      }
+
+      const categoriaSelecionada = payload.categoriaProdutoId
+        ? await CategoriaProdutoCatalogo.find(payload.categoriaProdutoId)
+        : null
+
+      const nomeDescarte =
+        payload.nome?.trim() ||
+        (payload.produtoBuscado?.trim()
+          ? `Visitante Showroom — ${payload.produtoBuscado.trim().slice(0, 120)}`
+          : categoriaSelecionada
+            ? `Visitante Showroom — ${categoriaSelecionada.nome}`
+            : 'Visitante Showroom')
+
+      const statusPerdido = await this.resolverEtapaPerdidoPorSegmento(segmento)
+      const dataHoje = DateTime.now().setZone('America/Sao_Paulo')
+
+      const leadDescarte = await Lead.create({
+        nome: nomeDescarte,
+        telefone: telefoneNormalizado,
+        email: payload.email || null,
+        cidade: payload.cidade || null,
+        estado: payload.estado || null,
+        segmento,
+        produtoBuscado: payload.produtoBuscado || null,
+        categoriaProdutoId: payload.categoriaProdutoId || null,
+        origem: origemFinal,
+        origemDescricao: origemFinal === OrigemLead.OUTRO ? payload.origemDescricao || null : null,
+        campanha: payload.campanha || null,
+        vendedorId: vendedorId || null,
+        arquitetoId,
+        possuiArquiteto: possuiArquitetoFinal,
+        clienteId: payload.clienteId || null,
+        statusFunil: statusPerdido,
+        qualificado: false,
+        descarteShowroom: true,
+        motivoPerdaId: motivoCatalogo.id,
+        motivoPerda: motivoCatalogo.nome,
+        dataFechamentoPerda: dataHoje,
+      })
+
+      await this.registrarHistoricoStatus(leadDescarte, null, statusPerdido, user)
+      await leadDescarte.save()
+
+      if (payload.observacao?.trim()) {
+        await InteracaoLead.create({
+          leadId: leadDescarte.id,
+          responsavelId: user.id,
+          tipo: 'visita',
+          resumo: `Descarte rápido de showroom (${motivoCatalogo.nome}): ${payload.observacao.trim()}`,
+        })
+      }
+
+      if (this.wantsJson(request)) {
+        return response.created({
+          message: `Descarte rápido de showroom registrado (${motivoCatalogo.nome}).`,
+          lead: {
+            id: leadDescarte.id,
+            nome: leadDescarte.nome,
+            telefone: leadDescarte.telefone,
+            segmento: leadDescarte.segmento,
+            statusFunil: leadDescarte.statusFunil,
+            origem: leadDescarte.origem,
+            produtoBuscado: leadDescarte.produtoBuscado,
+            categoriaProdutoId: leadDescarte.categoriaProdutoId,
+            descarteShowroom: true,
+            motivoPerdaId: leadDescarte.motivoPerdaId,
+            motivoPerda: leadDescarte.motivoPerda,
+            dataFechamentoPerda: leadDescarte.dataFechamentoPerda?.toISODate() || null,
+            clienteId: leadDescarte.clienteId,
+          },
+        })
+      }
+
+      session.flash('success', `Descarte rápido de showroom registrado (${motivoCatalogo.nome}).`)
+      return response.redirect().back()
+    }
+
+    const nomeLeadFinal = payload.nome!.trim()
 
     // Garante vínculo imediato com a Ficha do Cliente (reaproveita clienteId se informado ou busca por telefone/nome)
     let cliente: Cliente | null = null
@@ -467,15 +729,19 @@ export default class LeadsController {
       cliente = await Cliente.query()
         .where('isActive', true)
         .where((q) => {
-          q.where('telefone', payload.telefone).orWhereILike('nome', payload.nome.trim())
+          if (telefoneNormalizado) {
+            q.where('telefone', telefoneNormalizado).orWhereILike('nome', nomeLeadFinal)
+          } else {
+            q.whereILike('nome', nomeLeadFinal)
+          }
         })
         .first()
     }
 
     if (!cliente) {
       cliente = await Cliente.create({
-        nome: payload.nome.trim(),
-        telefone: payload.telefone,
+        nome: nomeLeadFinal,
+        telefone: telefoneNormalizado,
         email: payload.email || null,
         arquitetoId,
         tipo: 'pessoa_fisica',
@@ -484,27 +750,54 @@ export default class LeadsController {
       })
     }
 
+    const statusInicial = await this.resolverEtapaInicialPorSegmento(segmento)
+
     const lead = await Lead.create({
-      nome: payload.nome,
-      telefone: payload.telefone,
+      nome: nomeLeadFinal,
+      telefone: telefoneNormalizado,
       email: payload.email || null,
       cidade: payload.cidade || null,
       estado: payload.estado || null,
-      origem: payload.origem || OrigemLead.OUTRO,
-      origemDescricao: payload.origem === OrigemLead.OUTRO ? payload.origemDescricao || null : null,
+      segmento,
+      produtoBuscado: payload.produtoBuscado || null,
+      categoriaProdutoId: payload.categoriaProdutoId || null,
+      origem: origemFinal,
+      origemDescricao: origemFinal === OrigemLead.OUTRO ? payload.origemDescricao || null : null,
       campanha: payload.campanha || null,
       vendedorId: vendedorId || null,
       arquitetoId,
-      possuiArquiteto: Boolean(arquitetoId),
+      possuiArquiteto: possuiArquitetoFinal,
       clienteId: cliente.id,
-      statusFunil: StatusFunil.NOVO_LEAD,
+      statusFunil: statusInicial,
       qualificado: false,
+      descarteShowroom: false,
     })
 
-    await this.registrarHistoricoStatus(lead, null, StatusFunil.NOVO_LEAD, user)
+    await this.registrarHistoricoStatus(lead, null, statusInicial, user)
     await lead.save()
 
-    session.flash('success', `Lead "${payload.nome}" cadastrado com sucesso!`)
+    const segmentoDesc = SEGMENTO_LEAD_LABELS[segmento] || 'Móveis Planejados'
+
+    if (this.wantsJson(request)) {
+      return response.created({
+        message: `Lead "${nomeLeadFinal}" (${segmentoDesc}) cadastrado com sucesso!`,
+        lead: {
+          id: lead.id,
+          nome: lead.nome,
+          telefone: lead.telefone,
+          segmento: lead.segmento,
+          statusFunil: lead.statusFunil,
+          origem: lead.origem,
+          produtoBuscado: lead.produtoBuscado,
+          categoriaProdutoId: lead.categoriaProdutoId,
+          possuiArquiteto: lead.possuiArquiteto,
+          arquitetoId: lead.arquitetoId,
+          clienteId: lead.clienteId,
+        },
+      })
+    }
+
+    session.flash('success', `Lead "${nomeLeadFinal}" (${segmentoDesc}) cadastrado com sucesso!`)
     return response.redirect().back()
   }
 
@@ -542,15 +835,18 @@ export default class LeadsController {
       cliente = await Cliente.query()
         .where('isActive', true)
         .where((q) => {
-          if (lead.telefone) q.where('telefone', lead.telefone)
-          q.orWhereILike('nome', lead.nome.trim())
+          if (lead.telefone) {
+            q.where('telefone', lead.telefone).orWhereILike('nome', lead.nome.trim())
+          } else {
+            q.whereILike('nome', lead.nome.trim())
+          }
         })
         .first()
 
       if (!cliente) {
         cliente = await Cliente.create({
           nome: lead.nome.trim(),
-          telefone: lead.telefone || '(00) 00000-0000',
+          telefone: lead.telefone || null,
           email: lead.email || null,
           arquitetoId: lead.arquitetoId || null,
           tipo: 'pessoa_fisica',
@@ -586,6 +882,8 @@ export default class LeadsController {
   async criarNovoProjetoCard({ params, request, response, auth, session }: HttpContext) {
     const user = auth.user!
     const leadOriginal = await Lead.findOrFail(params.id)
+    const payload = await request.validateUsing(criarNovaOportunidadeValidator)
+    const segmento = payload.segmento || SegmentoLead.MOVEIS_PLANEJADOS
 
     let cliente: Cliente | null = null
     if (leadOriginal.clienteId) {
@@ -596,15 +894,18 @@ export default class LeadsController {
       cliente = await Cliente.query()
         .where('isActive', true)
         .where((q) => {
-          if (leadOriginal.telefone) q.where('telefone', leadOriginal.telefone)
-          q.orWhereILike('nome', leadOriginal.nome.trim())
+          if (leadOriginal.telefone) {
+            q.where('telefone', leadOriginal.telefone).orWhereILike('nome', leadOriginal.nome.trim())
+          } else {
+            q.whereILike('nome', leadOriginal.nome.trim())
+          }
         })
         .first()
 
       if (!cliente) {
         cliente = await Cliente.create({
           nome: leadOriginal.nome.trim(),
-          telefone: leadOriginal.telefone || '(00) 00000-0000',
+          telefone: leadOriginal.telefone || null,
           email: leadOriginal.email || null,
           arquitetoId: leadOriginal.arquitetoId || null,
           tipo: 'pessoa_fisica',
@@ -617,12 +918,18 @@ export default class LeadsController {
       await leadOriginal.save()
     }
 
+    const statusInicial = await this.resolverEtapaInicialPorSegmento(segmento)
+    const segmentoDesc = SEGMENTO_LEAD_LABELS[segmento] || 'Móveis Planejados'
+
     const novoLead = await Lead.create({
       nome: cliente.nome,
-      telefone: cliente.telefone || leadOriginal.telefone,
+      telefone: cliente.telefone || leadOriginal.telefone || null,
       email: cliente.email || leadOriginal.email,
       cidade: leadOriginal.cidade,
       estado: leadOriginal.estado || 'SP',
+      segmento,
+      produtoBuscado: payload.produtoBuscado || null,
+      categoriaProdutoId: payload.categoriaProdutoId || null,
       origem: leadOriginal.origem || OrigemLead.INDICACAO,
       origemDescricao: leadOriginal.origemDescricao,
       vendedorId: leadOriginal.vendedorId || user.id,
@@ -630,32 +937,39 @@ export default class LeadsController {
       possuiArquiteto: Boolean(cliente.arquitetoId || leadOriginal.arquitetoId),
       clienteId: cliente.id,
       convertidoEmCliente: false,
-      statusFunil: StatusFunil.NOVO_LEAD,
+      statusFunil: statusInicial,
       qualificado: false,
       ultimaInteracaoEm: DateTime.now(),
     })
 
-    await this.registrarHistoricoStatus(novoLead, null, StatusFunil.NOVO_LEAD, user)
+    await this.registrarHistoricoStatus(novoLead, null, statusInicial, user)
     await novoLead.save()
 
     await InteracaoLead.create({
       leadId: novoLead.id,
       responsavelId: user.id,
       tipo: 'reuniao',
-      resumo: `Novo card de projeto aberto no CRM para o cliente ${cliente.nome} (a partir do card #${leadOriginal.id}). Qualifique os ambientes deste novo projeto para iniciar seu briefing exclusivo.`,
+      resumo:
+        segmento === SegmentoLead.MOVEIS_SOLTOS
+          ? `Nova oportunidade de Móveis Soltos aberta no CRM para o cliente ${cliente.nome} (a partir do card #${leadOriginal.id}).${payload.produtoBuscado ? ` Produto buscado: ${payload.produtoBuscado}.` : ''}`
+          : `Novo card de Móveis Planejados aberto no CRM para o cliente ${cliente.nome} (a partir do card #${leadOriginal.id}). Qualifique os ambientes deste novo projeto para iniciar seu briefing exclusivo.`,
     })
 
     if (this.wantsJson(request)) {
       return response.created({
-        message: 'Novo card de projeto criado no CRM.',
+        message: `Nova oportunidade (${segmentoDesc}) criada no CRM.`,
         leadId: novoLead.id,
         clienteId: cliente.id,
+        segmento: novoLead.segmento,
+        statusFunil: novoLead.statusFunil,
       })
     }
 
     session.flash(
       'success',
-      `Novo card de projeto criado na coluna "Novo Lead" para "${cliente.nome}"! Qualifique os ambientes para iniciar o novo briefing.`
+      segmento === SegmentoLead.MOVEIS_SOLTOS
+        ? `Nova oportunidade de Móveis Soltos criada no quadro "Móveis Soltos" para "${cliente.nome}"!`
+        : `Novo card de Móveis Planejados criado na coluna "Novo Lead" para "${cliente.nome}"! Qualifique os ambientes para iniciar o novo briefing.`
     )
     return response.redirect().back()
   }
@@ -811,7 +1125,10 @@ export default class LeadsController {
     const payload = await request.validateUsing(perderLeadValidator)
 
     const statusAnterior = lead.statusFunil
-    lead.statusFunil = StatusFunil.PERDIDO
+    const statusPerdido = await this.resolverEtapaPerdidoPorSegmento(
+      lead.segmento || SegmentoLead.MOVEIS_PLANEJADOS
+    )
+    lead.statusFunil = statusPerdido
     lead.motivoPerda = payload.motivoPerda
     lead.concorrentePerdido = payload.concorrentePerdido || null
 
@@ -842,15 +1159,18 @@ export default class LeadsController {
         let cliente = await Cliente.query()
           .where('isActive', true)
           .where((q) => {
-            if (lead.telefone) q.where('telefone', lead.telefone)
-            q.orWhereILike('nome', lead.nome.trim())
+            if (lead.telefone) {
+              q.where('telefone', lead.telefone).orWhereILike('nome', lead.nome.trim())
+            } else {
+              q.whereILike('nome', lead.nome.trim())
+            }
           })
           .first()
 
         if (!cliente) {
           cliente = await Cliente.create({
             nome: lead.nome.trim(),
-            telefone: lead.telefone || '(00) 00000-0000',
+            telefone: lead.telefone || null,
             email: lead.email || null,
             arquitetoId: lead.arquitetoId || null,
             tipo: 'pessoa_fisica',

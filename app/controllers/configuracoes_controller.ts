@@ -6,6 +6,9 @@ import OrigemLeadCatalogo from '#models/origem_lead_catalogo'
 import CampanhaLead from '#models/campanha_lead'
 import TipoCompromissoCatalogo from '#models/tipo_compromisso_catalogo'
 import CategoriaProntuarioCatalogo from '#models/categoria_prontuario_catalogo'
+import TemperaturaOrcamentoCatalogo from '#models/temperatura_orcamento_catalogo'
+import MotivoPerdaCatalogo from '#models/motivo_perda_catalogo'
+import CategoriaProdutoCatalogo from '#models/categoria_produto_catalogo'
 import KanbanQuadroCatalogo from '#models/kanban_quadro_catalogo'
 import KanbanEtapaCatalogo from '#models/kanban_etapa_catalogo'
 import PerfilCatalogo from '#models/perfil_catalogo'
@@ -34,6 +37,12 @@ import {
   updateKanbanQuadroValidator,
   createKanbanEtapaValidator,
   updateKanbanEtapaValidator,
+  createTemperaturaOrcamentoValidator,
+  updateTemperaturaOrcamentoValidator,
+  createMotivoPerdaValidator,
+  updateMotivoPerdaValidator,
+  createCategoriaProdutoValidator,
+  updateCategoriaProdutoValidator,
 } from '#validators/configuracao'
 
 function slugify(text: string): string {
@@ -142,6 +151,18 @@ export default class ConfiguracoesController {
       .orderBy('ordem', 'asc')
       .orderBy('nome', 'asc')
 
+    const temperaturasOrcamento = await TemperaturaOrcamentoCatalogo.query()
+      .orderBy('ordem', 'asc')
+      .orderBy('nome', 'asc')
+
+    const motivosPerda = await MotivoPerdaCatalogo.query()
+      .orderBy('ordem', 'asc')
+      .orderBy('nome', 'asc')
+
+    const categoriasProduto = await CategoriaProdutoCatalogo.query()
+      .orderBy('ordem', 'asc')
+      .orderBy('nome', 'asc')
+
     const kanbanQuadros = await KanbanQuadroCatalogo.query()
       .preload('etapas', (q) => q.orderBy('ordem', 'asc').orderBy('nome', 'asc'))
       .orderBy('ordem', 'asc')
@@ -228,6 +249,39 @@ export default class ConfiguracoesController {
         slug: cp.slug,
         cor: cp.cor,
         icone: cp.icone,
+        ordem: cp.ordem,
+        isActive: cp.isActive,
+        createdAt: cp.createdAt?.toISO() || null,
+        updatedAt: cp.updatedAt?.toISO() || null,
+      })),
+      temperaturasOrcamento: temperaturasOrcamento.map((t) => ({
+        id: t.id,
+        nome: t.nome,
+        slug: t.slug,
+        cor: t.cor,
+        probabilidadeFechamentoPct: t.probabilidadeFechamentoPct,
+        prazoFollowupDias: t.prazoFollowupDias,
+        ordem: t.ordem,
+        isActive: t.isActive,
+        createdAt: t.createdAt?.toISO() || null,
+        updatedAt: t.updatedAt?.toISO() || null,
+      })),
+      motivosPerda: motivosPerda.map((m) => ({
+        id: m.id,
+        nome: m.nome,
+        slug: m.slug,
+        familia: m.familia,
+        exigeConcorrente: m.exigeConcorrente,
+        ordem: m.ordem,
+        isActive: m.isActive,
+        createdAt: m.createdAt?.toISO() || null,
+        updatedAt: m.updatedAt?.toISO() || null,
+      })),
+      categoriasProduto: categoriasProduto.map((cp) => ({
+        id: cp.id,
+        nome: cp.nome,
+        slug: cp.slug,
+        segmentoPadrao: cp.segmentoPadrao,
         ordem: cp.ordem,
         isActive: cp.isActive,
         createdAt: cp.createdAt?.toISO() || null,
@@ -1819,6 +1873,587 @@ export default class ConfiguracoesController {
     }
 
     session.flash('success', `Etapa "${nome}" excluída com sucesso.`)
+    return response.redirect().back()
+  }
+
+  private async contarVinculosColuna(tableName: string, columnName: string, id: number): Promise<number> {
+    try {
+      const hasCol = await db.rawQuery(
+        `SELECT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public'
+          AND table_name = ?
+          AND column_name = ?
+        ) AS exists`,
+        [tableName, columnName]
+      )
+      if (!hasCol.rows?.[0]?.exists) return 0
+      const res = await db.from(tableName).where(columnName, id).count('* as total')
+      return Number(res[0]?.total || 0)
+    } catch {
+      return 0
+    }
+  }
+
+  // ==========================================
+  // TEMPERATURAS DE ORÇAMENTO
+  // ==========================================
+
+  async storeTemperaturaOrcamento({ request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const payload = await request.validateUsing(createTemperaturaOrcamentoValidator)
+    const slug = payload.slug ? slugify(payload.slug) : slugify(payload.nome)
+
+    if (!slug || slug.length < 2) {
+      const msg = 'Identificador (slug) inválido ou vazio.'
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const existingSlug = await TemperaturaOrcamentoCatalogo.findBy('slug', slug)
+    if (existingSlug) {
+      const msg = `Já existe uma temperatura com o identificador "${slug}".`
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const existingNome = await TemperaturaOrcamentoCatalogo.query()
+      .whereILike('nome', payload.nome)
+      .first()
+    if (existingNome) {
+      const msg = `Já existe uma temperatura cadastrada com o nome "${payload.nome}".`
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const temperatura = await TemperaturaOrcamentoCatalogo.create({
+      nome: payload.nome,
+      slug,
+      cor: payload.cor || '#F59E0B',
+      probabilidadeFechamentoPct: payload.probabilidadeFechamentoPct,
+      prazoFollowupDias: payload.prazoFollowupDias,
+      ordem: payload.ordem !== undefined ? payload.ordem : 0,
+      isActive: payload.isActive !== undefined ? payload.isActive : true,
+    })
+
+    if (this.wantsJson(request)) {
+      return response.status(201).json(temperatura)
+    }
+
+    session.flash('success', `Temperatura "${temperatura.nome}" cadastrada com sucesso.`)
+    return response.redirect().back()
+  }
+
+  async updateTemperaturaOrcamento({ params, request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const temperatura = await TemperaturaOrcamentoCatalogo.find(params.id)
+    if (!temperatura) {
+      const msg = 'Temperatura de orçamento não encontrada.'
+      if (this.wantsJson(request)) return response.status(404).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const payload = await request.validateUsing(updateTemperaturaOrcamentoValidator)
+
+    if (payload.nome !== undefined) {
+      const existingNome = await TemperaturaOrcamentoCatalogo.query()
+        .whereILike('nome', payload.nome)
+        .whereNot('id', temperatura.id)
+        .first()
+      if (existingNome) {
+        const msg = `Já existe outra temperatura cadastrada com o nome "${payload.nome}".`
+        if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+        session.flash('error', msg)
+        return response.redirect().back()
+      }
+      temperatura.nome = payload.nome
+    }
+
+    if (payload.slug !== undefined) {
+      const slugRaw = payload.slug || payload.nome || temperatura.nome
+      const slug = slugify(slugRaw)
+      if (!slug || slug.length < 2) {
+        const msg = 'Identificador (slug) inválido ou vazio.'
+        if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+        session.flash('error', msg)
+        return response.redirect().back()
+      }
+
+      const existing = await TemperaturaOrcamentoCatalogo.query()
+        .where('slug', slug)
+        .whereNot('id', temperatura.id)
+        .first()
+      if (existing) {
+        const msg = `O identificador "${slug}" já está em uso.`
+        if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+        session.flash('error', msg)
+        return response.redirect().back()
+      }
+      temperatura.slug = slug
+    }
+
+    if (payload.cor !== undefined) temperatura.cor = payload.cor
+    if (payload.probabilidadeFechamentoPct !== undefined) {
+      temperatura.probabilidadeFechamentoPct = payload.probabilidadeFechamentoPct
+    }
+    if (payload.prazoFollowupDias !== undefined) {
+      temperatura.prazoFollowupDias = payload.prazoFollowupDias
+    }
+    if (payload.ordem !== undefined) temperatura.ordem = payload.ordem
+    if (payload.isActive !== undefined) temperatura.isActive = payload.isActive
+
+    await temperatura.save()
+
+    if (this.wantsJson(request)) {
+      return response.json(temperatura)
+    }
+
+    session.flash('success', `Temperatura "${temperatura.nome}" atualizada com sucesso.`)
+    return response.redirect().back()
+  }
+
+  async toggleTemperaturaOrcamento({ params, request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const temperatura = await TemperaturaOrcamentoCatalogo.find(params.id)
+    if (!temperatura) {
+      const msg = 'Temperatura de orçamento não encontrada.'
+      if (this.wantsJson(request)) return response.status(404).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    temperatura.isActive = !temperatura.isActive
+    await temperatura.save()
+
+    if (this.wantsJson(request)) {
+      return response.json(temperatura)
+    }
+
+    session.flash(
+      'success',
+      `Temperatura "${temperatura.nome}" ${temperatura.isActive ? 'ativada' : 'desativada'} com sucesso.`
+    )
+    return response.redirect().back()
+  }
+
+  async destroyTemperaturaOrcamento({ params, request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const temperatura = await TemperaturaOrcamentoCatalogo.find(params.id)
+    if (!temperatura) {
+      const msg = 'Temperatura de orçamento não encontrada.'
+      if (this.wantsJson(request)) return response.status(404).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const totalLeads = await this.contarVinculosColuna('leads', 'temperatura_id', temperatura.id)
+    if (totalLeads > 0) {
+      const msg = `Não é possível excluir a temperatura "${temperatura.nome}" pois existem ${totalLeads} oportunidade(s) vinculada(s). Recomendamos desativá-la.`
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const nome = temperatura.nome
+    await temperatura.delete()
+
+    if (this.wantsJson(request)) {
+      return response.json({ message: `Temperatura "${nome}" removida com sucesso.` })
+    }
+
+    session.flash('success', `Temperatura "${nome}" removida do catálogo.`)
+    return response.redirect().back()
+  }
+
+  // ==========================================
+  // MOTIVOS DE PERDA / DESCARTE
+  // ==========================================
+
+  async storeMotivoPerda({ request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const payload = await request.validateUsing(createMotivoPerdaValidator)
+    const slug = payload.slug ? slugify(payload.slug) : slugify(payload.nome)
+
+    if (!slug || slug.length < 2) {
+      const msg = 'Identificador (slug) inválido ou vazio.'
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const existingSlug = await MotivoPerdaCatalogo.findBy('slug', slug)
+    if (existingSlug) {
+      const msg = `Já existe um motivo de perda com o identificador "${slug}".`
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const existingNome = await MotivoPerdaCatalogo.query().whereILike('nome', payload.nome).first()
+    if (existingNome) {
+      const msg = `Já existe um motivo de perda cadastrado com o nome "${payload.nome}".`
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const motivo = await MotivoPerdaCatalogo.create({
+      nome: payload.nome,
+      slug,
+      familia: payload.familia || 'ambos',
+      exigeConcorrente: payload.exigeConcorrente ?? false,
+      ordem: payload.ordem !== undefined ? payload.ordem : 0,
+      isActive: payload.isActive !== undefined ? payload.isActive : true,
+    })
+
+    if (this.wantsJson(request)) {
+      return response.status(201).json(motivo)
+    }
+
+    session.flash('success', `Motivo de perda "${motivo.nome}" cadastrado com sucesso.`)
+    return response.redirect().back()
+  }
+
+  async updateMotivoPerda({ params, request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const motivo = await MotivoPerdaCatalogo.find(params.id)
+    if (!motivo) {
+      const msg = 'Motivo de perda não encontrado.'
+      if (this.wantsJson(request)) return response.status(404).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const payload = await request.validateUsing(updateMotivoPerdaValidator)
+
+    if (payload.nome !== undefined) {
+      const existingNome = await MotivoPerdaCatalogo.query()
+        .whereILike('nome', payload.nome)
+        .whereNot('id', motivo.id)
+        .first()
+      if (existingNome) {
+        const msg = `Já existe outro motivo de perda cadastrado com o nome "${payload.nome}".`
+        if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+        session.flash('error', msg)
+        return response.redirect().back()
+      }
+      motivo.nome = payload.nome
+    }
+
+    if (payload.slug !== undefined) {
+      const slugRaw = payload.slug || payload.nome || motivo.nome
+      const slug = slugify(slugRaw)
+      if (!slug || slug.length < 2) {
+        const msg = 'Identificador (slug) inválido ou vazio.'
+        if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+        session.flash('error', msg)
+        return response.redirect().back()
+      }
+
+      const existing = await MotivoPerdaCatalogo.query()
+        .where('slug', slug)
+        .whereNot('id', motivo.id)
+        .first()
+      if (existing) {
+        const msg = `O identificador "${slug}" já está em uso.`
+        if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+        session.flash('error', msg)
+        return response.redirect().back()
+      }
+      motivo.slug = slug
+    }
+
+    if (payload.familia !== undefined) motivo.familia = payload.familia
+    if (payload.exigeConcorrente !== undefined) motivo.exigeConcorrente = payload.exigeConcorrente
+    if (payload.ordem !== undefined) motivo.ordem = payload.ordem
+    if (payload.isActive !== undefined) motivo.isActive = payload.isActive
+
+    await motivo.save()
+
+    if (this.wantsJson(request)) {
+      return response.json(motivo)
+    }
+
+    session.flash('success', `Motivo de perda "${motivo.nome}" atualizado com sucesso.`)
+    return response.redirect().back()
+  }
+
+  async toggleMotivoPerda({ params, request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const motivo = await MotivoPerdaCatalogo.find(params.id)
+    if (!motivo) {
+      const msg = 'Motivo de perda não encontrado.'
+      if (this.wantsJson(request)) return response.status(404).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    motivo.isActive = !motivo.isActive
+    await motivo.save()
+
+    if (this.wantsJson(request)) {
+      return response.json(motivo)
+    }
+
+    session.flash(
+      'success',
+      `Motivo de perda "${motivo.nome}" ${motivo.isActive ? 'ativado' : 'desativado'} com sucesso.`
+    )
+    return response.redirect().back()
+  }
+
+  async destroyMotivoPerda({ params, request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const motivo = await MotivoPerdaCatalogo.find(params.id)
+    if (!motivo) {
+      const msg = 'Motivo de perda não encontrado.'
+      if (this.wantsJson(request)) return response.status(404).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const [totalLeads, totalAtendimentos] = await Promise.all([
+      this.contarVinculosColuna('leads', 'motivo_perda_id', motivo.id),
+      this.contarVinculosColuna('atendimento_registros', 'motivo_perda_id', motivo.id),
+    ])
+    const total = totalLeads + totalAtendimentos
+    if (total > 0) {
+      const msg = `Não é possível excluir o motivo "${motivo.nome}" pois existem ${total} registro(s) vinculado(s). Recomendamos desativá-lo.`
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const nome = motivo.nome
+    await motivo.delete()
+
+    if (this.wantsJson(request)) {
+      return response.json({ message: `Motivo de perda "${nome}" removido com sucesso.` })
+    }
+
+    session.flash('success', `Motivo de perda "${nome}" removido do catálogo.`)
+    return response.redirect().back()
+  }
+
+  // ==========================================
+  // CATEGORIAS DE PRODUTO (SHOWROOM / SOLTOS / PLANEJADOS)
+  // ==========================================
+
+  async storeCategoriaProduto({ request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const payload = await request.validateUsing(createCategoriaProdutoValidator)
+    const slug = payload.slug ? slugify(payload.slug) : slugify(payload.nome)
+
+    if (!slug || slug.length < 2) {
+      const msg = 'Identificador (slug) inválido ou vazio.'
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const existingSlug = await CategoriaProdutoCatalogo.findBy('slug', slug)
+    if (existingSlug) {
+      const msg = `Já existe uma categoria de produto com o identificador "${slug}".`
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const existingNome = await CategoriaProdutoCatalogo.query()
+      .whereILike('nome', payload.nome)
+      .first()
+    if (existingNome) {
+      const msg = `Já existe uma categoria de produto cadastrada com o nome "${payload.nome}".`
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const categoria = await CategoriaProdutoCatalogo.create({
+      nome: payload.nome,
+      slug,
+      segmentoPadrao: payload.segmentoPadrao || 'ambos',
+      ordem: payload.ordem !== undefined ? payload.ordem : 0,
+      isActive: payload.isActive !== undefined ? payload.isActive : true,
+    })
+
+    if (this.wantsJson(request)) {
+      return response.status(201).json(categoria)
+    }
+
+    session.flash('success', `Categoria de produto "${categoria.nome}" cadastrada com sucesso.`)
+    return response.redirect().back()
+  }
+
+  async updateCategoriaProduto({ params, request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const categoria = await CategoriaProdutoCatalogo.find(params.id)
+    if (!categoria) {
+      const msg = 'Categoria de produto não encontrada.'
+      if (this.wantsJson(request)) return response.status(404).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const payload = await request.validateUsing(updateCategoriaProdutoValidator)
+
+    if (payload.nome !== undefined) {
+      const existingNome = await CategoriaProdutoCatalogo.query()
+        .whereILike('nome', payload.nome)
+        .whereNot('id', categoria.id)
+        .first()
+      if (existingNome) {
+        const msg = `Já existe outra categoria de produto cadastrada com o nome "${payload.nome}".`
+        if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+        session.flash('error', msg)
+        return response.redirect().back()
+      }
+      categoria.nome = payload.nome
+    }
+
+    if (payload.slug !== undefined) {
+      const slugRaw = payload.slug || payload.nome || categoria.nome
+      const slug = slugify(slugRaw)
+      if (!slug || slug.length < 2) {
+        const msg = 'Identificador (slug) inválido ou vazio.'
+        if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+        session.flash('error', msg)
+        return response.redirect().back()
+      }
+
+      const existing = await CategoriaProdutoCatalogo.query()
+        .where('slug', slug)
+        .whereNot('id', categoria.id)
+        .first()
+      if (existing) {
+        const msg = `O identificador "${slug}" já está em uso.`
+        if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+        session.flash('error', msg)
+        return response.redirect().back()
+      }
+      categoria.slug = slug
+    }
+
+    if (payload.segmentoPadrao !== undefined) categoria.segmentoPadrao = payload.segmentoPadrao
+    if (payload.ordem !== undefined) categoria.ordem = payload.ordem
+    if (payload.isActive !== undefined) categoria.isActive = payload.isActive
+
+    await categoria.save()
+
+    if (this.wantsJson(request)) {
+      return response.json(categoria)
+    }
+
+    session.flash('success', `Categoria de produto "${categoria.nome}" atualizada com sucesso.`)
+    return response.redirect().back()
+  }
+
+  async toggleCategoriaProduto({ params, request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const categoria = await CategoriaProdutoCatalogo.find(params.id)
+    if (!categoria) {
+      const msg = 'Categoria de produto não encontrada.'
+      if (this.wantsJson(request)) return response.status(404).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    categoria.isActive = !categoria.isActive
+    await categoria.save()
+
+    if (this.wantsJson(request)) {
+      return response.json(categoria)
+    }
+
+    session.flash(
+      'success',
+      `Categoria de produto "${categoria.nome}" ${categoria.isActive ? 'ativada' : 'desativada'} com sucesso.`
+    )
+    return response.redirect().back()
+  }
+
+  async destroyCategoriaProduto({ params, request, response, session, auth }: HttpContext) {
+    const user = auth.user!
+    if (!(await this.isAuthorized(user))) {
+      return response.status(403).json({ message: 'Acesso restrito a Gestores e Diretoria' })
+    }
+
+    const categoria = await CategoriaProdutoCatalogo.find(params.id)
+    if (!categoria) {
+      const msg = 'Categoria de produto não encontrada.'
+      if (this.wantsJson(request)) return response.status(404).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const [totalLeads, totalAtendimentos] = await Promise.all([
+      this.contarVinculosColuna('leads', 'categoria_produto_id', categoria.id),
+      this.contarVinculosColuna('atendimento_registros', 'categoria_produto_id', categoria.id),
+    ])
+    const total = totalLeads + totalAtendimentos
+    if (total > 0) {
+      const msg = `Não é possível excluir a categoria "${categoria.nome}" pois existem ${total} registro(s) vinculado(s). Recomendamos desativá-la.`
+      if (this.wantsJson(request)) return response.status(400).json({ message: msg })
+      session.flash('error', msg)
+      return response.redirect().back()
+    }
+
+    const nome = categoria.nome
+    await categoria.delete()
+
+    if (this.wantsJson(request)) {
+      return response.json({ message: `Categoria de produto "${nome}" removida com sucesso.` })
+    }
+
+    session.flash('success', `Categoria de produto "${nome}" removida do catálogo.`)
     return response.redirect().back()
   }
 }

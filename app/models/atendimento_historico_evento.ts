@@ -10,6 +10,7 @@ export enum TipoEventoFila {
   INICIO_ATENDIMENTO = 'inicio_atendimento',
   PULO_DE_VEZ = 'pulo_de_vez',
   CONCLUSAO_ATENDIMENTO = 'conclusao_atendimento',
+  PENDENCIA_CADASTRO_RESOLVIDA = 'pendencia_cadastro_resolvida',
   REORDENACAO_MANUAL = 'reordenacao_manual',
   REMOCAO_FILA = 'remocao_fila',
 }
@@ -20,6 +21,7 @@ export const TIPO_EVENTO_FILA_LABELS: Record<string, string> = {
   [TipoEventoFila.INICIO_ATENDIMENTO]: 'Início de Atendimento',
   [TipoEventoFila.PULO_DE_VEZ]: 'Pulo de Vez Registrado',
   [TipoEventoFila.CONCLUSAO_ATENDIMENTO]: 'Conclusão / Fim da Fila',
+  [TipoEventoFila.PENDENCIA_CADASTRO_RESOLVIDA]: 'Pendência Pós-Atendimento Concluída',
   [TipoEventoFila.REORDENACAO_MANUAL]: 'Reordenação Manual da Fila',
   [TipoEventoFila.REMOCAO_FILA]: 'Saída da Fila',
 }

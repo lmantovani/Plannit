@@ -229,9 +229,13 @@ export default function ClientesIndex({ clientes, kpis, arquitetos, filtros }: C
                                 {c.nome}
                               </Link>
                               <div className="flex items-center gap-2 text-xs text-stone-500 mt-0.5">
-                                <span className="flex items-center gap-1">
-                                  <Phone className="w-3 h-3" /> {c.telefone}
-                                </span>
+                                {c.telefone ? (
+                                  <span className="flex items-center gap-1">
+                                    <Phone className="w-3 h-3" /> {c.telefone}
+                                  </span>
+                                ) : (
+                                  <span className="text-stone-400 italic">Sem telefone</span>
+                                )}
                                 {c.email && (
                                   <span className="flex items-center gap-1">
                                     <Mail className="w-3 h-3" /> {c.email}

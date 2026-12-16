@@ -6,11 +6,13 @@ import {
   ORIGEM_LABELS,
   ORIGEM_ESPECIFICADOR,
   ORIGEM_OUTRO,
+  SEGMENTO_LABELS,
   timeAgo,
   formatDate,
   formatDateTime,
   type FunilEtapa,
   type KanbanQuadroCatalogoItem,
+  type SegmentoLeadTipo,
 } from '../../lib/constants'
 import {
   Search,
@@ -36,6 +38,14 @@ import {
   History,
   ChevronDown,
   ChevronUp,
+  Armchair,
+  Layers,
+  Tag,
+  Compass,
+  ClipboardCheck,
+  Ban,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { DateTime } from 'luxon'
@@ -121,13 +131,50 @@ export type LeadProjetoVinculado = {
   briefingStatus: string | null
 }
 
+export type MotivoPerdaOption = {
+  id: number
+  nome: string
+  slug: string
+  familia: 'sem_orcamento' | 'com_orcamento' | 'ambos' | string
+  exigeConcorrente: boolean
+  ordem?: number
+}
+
+export type PendenciaPosAtendimentoItem = {
+  id: number
+  data: string | null
+  tipoAtendimento: string
+  tipoAtendimentoLabel: string
+  clienteNome: string | null
+  clienteTelefone: string | null
+  segmento: string | null
+  categoriaProdutoId: number | null
+  produtoBuscado: string | null
+  observacao: string | null
+  concluidoEm: string | null
+  arquiteto: { id: number; nome: string; escritorio: string | null } | null
+}
+
+export type CategoriaProdutoOption = {
+  id: number
+  nome: string
+  slug: string
+  segmentoPadrao: 'moveis_soltos' | 'moveis_planejados' | 'ambos' | string
+  ordem?: number
+}
+
 export type LeadItem = {
   id: number
   nome: string
-  telefone: string
+  telefone: string | null
   email: string | null
   cidade: string | null
   estado: string | null
+  segmento: SegmentoLeadTipo | string
+  segmentoLabel: string
+  produtoBuscado: string | null
+  categoriaProdutoId: number | null
+  categoriaProduto: CategoriaProdutoOption | null
   origem: string
   origemDescricao: string | null
   campanha: string | null
@@ -150,6 +197,10 @@ export type LeadItem = {
   qualificadoPor: { id: number; nome: string } | null
   motivoDesqualificacao: string | null
   motivoPerda: string | null
+  motivoPerdaId?: number | null
+  motivoPerdaCatalogo?: MotivoPerdaOption | null
+  descarteShowroom?: boolean
+  dataFechamentoPerda?: string | null
   concorrentePerdido: string | null
   convertidoEmCliente: boolean
   clienteId?: number | null
@@ -173,6 +224,7 @@ export type Estatisticas = {
   ativos: number
   fechados: number
   perdidos: number
+  descartesShowroom?: number
   estagnados: number
 }
 
@@ -184,7 +236,7 @@ export type VendedorOption = {
 export type ClienteCatalogoOption = {
   id: number
   nome: string
-  telefone: string
+  telefone: string | null
   email: string | null
   arquitetoId: number | null
 }
@@ -208,11 +260,15 @@ export type PageProps = {
     icone?: string | null
     ordem?: number
   }>
+  categoriasProdutoCatalogo?: CategoriaProdutoOption[]
+  motivosPerdaCatalogo?: MotivoPerdaOption[]
+  pendenciasPosAtendimento?: PendenciaPosAtendimentoItem[]
   kanbanQuadrosCatalogo?: KanbanQuadroCatalogoItem[]
   filtros: {
     q: string
     statusFunil: string
     origem: string
+    segmento?: string
     vendedorId: number | string
   }
   isVendedor: boolean
@@ -276,6 +332,9 @@ const CRMIndex: React.FC<PageProps> = ({
   campanhasCatalogo = [],
   tiposCompromissoCatalogo = [],
   categoriasProntuarioCatalogo = [],
+  categoriasProdutoCatalogo = [],
+  motivosPerdaCatalogo = [],
+  pendenciasPosAtendimento = [],
   kanbanQuadrosCatalogo = [],
   filtros,
   isVendedor,
@@ -283,6 +342,8 @@ const CRMIndex: React.FC<PageProps> = ({
   useSincronizarCatalogos([
     'kanbanQuadrosCatalogo',
     'categoriasProntuarioCatalogo',
+    'categoriasProdutoCatalogo',
+    'motivosPerdaCatalogo',
     'origensCatalogo',
     'campanhasCatalogo',
     'tiposCompromissoCatalogo',
@@ -291,20 +352,25 @@ const CRMIndex: React.FC<PageProps> = ({
   const [view, setView] = useState<'kanban' | 'lista'>('kanban')
   const [search, setSearch] = useState(filtros.q || '')
   const [origemFiltro, setOrigemFiltro] = useState(filtros.origem || '')
+  const [segmentoFiltro, setSegmentoFiltro] = useState(filtros.segmento || '')
+  const [mostrarDescartesShowroom, setMostrarDescartesShowroom] = useState(false)
+  const [pendenciaParaCompletar, setPendenciaParaCompletar] =
+    useState<PendenciaPosAtendimentoItem | null>(null)
   const [vendedorFiltro, setVendedorFiltro] = useState<string>(
     filtros.vendedorId ? String(filtros.vendedorId) : ''
   )
 
-  // Constrói a lista de quadros ativos do catálogo (com fallback para os 4 quadros padrão)
+  // Constrói a lista de quadros ativos do catálogo (com fallback para os 5 quadros padrão)
   const quadrosKanban = useMemo<KanbanQuadroCatalogoItem[]>(() => {
     if (kanbanQuadrosCatalogo && kanbanQuadrosCatalogo.length > 0) {
       return kanbanQuadrosCatalogo
     }
     const defs = [
       { id: 1, nome: 'Kanban Comercial', slug: 'comercial', descricao: null, cor: '#b45309', ordem: 1 },
-      { id: 2, nome: 'Pós-venda (Conferência)', slug: 'pos_venda_conferencia', descricao: null, cor: '#0284c7', ordem: 2 },
-      { id: 3, nome: 'Pós-venda - Entrega e Montagem', slug: 'pos_venda_entrega_montagem', descricao: null, cor: '#059669', ordem: 3 },
-      { id: 4, nome: 'Pós-venda - Assistência Técnica', slug: 'pos_venda_assistencia_tecnica', descricao: null, cor: '#7c3aed', ordem: 4 },
+      { id: 2, nome: 'Móveis Soltos', slug: 'moveis_soltos', descricao: null, cor: '#d97706', ordem: 2 },
+      { id: 3, nome: 'Pós-venda (Conferência)', slug: 'pos_venda_conferencia', descricao: null, cor: '#0284c7', ordem: 3 },
+      { id: 4, nome: 'Pós-venda - Entrega e Montagem', slug: 'pos_venda_entrega_montagem', descricao: null, cor: '#059669', ordem: 4 },
+      { id: 5, nome: 'Pós-venda - Assistência Técnica', slug: 'pos_venda_assistencia_tecnica', descricao: null, cor: '#7c3aed', ordem: 5 },
     ]
     return defs.map((q) => ({
       ...q,
@@ -324,9 +390,15 @@ const CRMIndex: React.FC<PageProps> = ({
     }))
   }, [kanbanQuadrosCatalogo])
 
-  const [quadroSelecionadoSlug, setQuadroSelecionadoSlug] = useState<string>(
-    () => quadrosKanban[0]?.slug || 'comercial'
-  )
+  const [quadroSelecionadoSlug, setQuadroSelecionadoSlug] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const quadroQs = new URLSearchParams(window.location.search).get('quadro')
+      if (quadroQs && quadrosKanban.some((q) => q.slug === quadroQs)) {
+        return quadroQs
+      }
+    }
+    return quadrosKanban[0]?.slug || 'comercial'
+  })
   const [isRefreshingKanban, setIsRefreshingKanban] = useState(false)
   const [dragOverQuadroSlug, setDragOverQuadroSlug] = useState<string | null>(null)
 
@@ -424,19 +496,27 @@ const CRMIndex: React.FC<PageProps> = ({
   // Encontra lead selecionado sempre atualizado
   const selectedLead = leads.find((l) => l.id === selectedLeadId) || null
 
-  // Filtro local em tempo real
+  // Filtro local em tempo real (descartes rápidos de showroom ficam ocultos no Kanban por padrão para não poluir)
   const filteredLeads = leads.filter((l) => {
+    if (l.descarteShowroom && !mostrarDescartesShowroom) {
+      return false
+    }
+
+    const termo = search.toLowerCase()
     const matchSearch =
       !search ||
-      l.nome.toLowerCase().includes(search.toLowerCase()) ||
+      l.nome.toLowerCase().includes(termo) ||
       (l.telefone && l.telefone.includes(search)) ||
-      (l.email && l.email.toLowerCase().includes(search.toLowerCase())) ||
-      (l.cidade && l.cidade.toLowerCase().includes(search.toLowerCase()))
+      (l.email && l.email.toLowerCase().includes(termo)) ||
+      (l.cidade && l.cidade.toLowerCase().includes(termo)) ||
+      (l.produtoBuscado && l.produtoBuscado.toLowerCase().includes(termo)) ||
+      (l.categoriaProduto?.nome && l.categoriaProduto.nome.toLowerCase().includes(termo))
 
     const matchOrigem = !origemFiltro || l.origem === origemFiltro
+    const matchSegmento = !segmentoFiltro || l.segmento === segmentoFiltro
     const matchVendedor = !vendedorFiltro || String(l.vendedorId) === vendedorFiltro
 
-    return matchSearch && matchOrigem && matchVendedor
+    return matchSearch && matchOrigem && matchSegmento && matchVendedor
   })
 
   // Normaliza status legado 'em_visita' para 'qualificando' caso 'em_visita' não seja uma coluna ativa
@@ -583,6 +663,44 @@ const CRMIndex: React.FC<PageProps> = ({
       <Head title="CRM & Pipeline Comercial — Líder Móveis Planejados" />
 
       <div className="flex flex-col flex-1 gap-4 max-w-full">
+        {/* Banner de Pendências Pós-Atendimento da Fila (Reunião 26/11) */}
+        {pendenciasPosAtendimento.length > 0 && (
+          <div className="card p-3.5 bg-amber-50/90 border border-amber-300/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="p-1.5 rounded-lg bg-amber-100 text-amber-800 shrink-0 mt-0.5">
+                <ClipboardCheck size={16} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-amber-950">
+                  Você tem {pendenciasPosAtendimento.length}{' '}
+                  {pendenciasPosAtendimento.length === 1
+                    ? 'atendimento da Fila aguardando conclusão de cadastro'
+                    : 'atendimentos da Fila aguardando conclusão de cadastro'}
+                </p>
+                <p className="text-[11px] text-amber-900/90 mt-0.5">
+                  Encerrado pela recepção/gestão para liberar a fila. Complete os dados para abrir o card no CRM ou registrar descarte rápido.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={() => setPendenciaParaCompletar(pendenciasPosAtendimento[0])}
+                className="btn btn-primary btn-sm text-xs gap-1.5"
+              >
+                <ClipboardCheck size={13} />
+                <span>Completar 1ª Pendência</span>
+              </button>
+              <a
+                href="/atendimentos/fila"
+                className="btn btn-secondary btn-sm text-xs bg-white"
+              >
+                Ver na Fila ↗
+              </a>
+            </div>
+          </div>
+        )}
+
         {/* Painel de Métricas */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div className="card p-3 sm:p-4 border-l-4 border-l-stone-600 flex items-center justify-between">
@@ -641,10 +759,22 @@ const CRMIndex: React.FC<PageProps> = ({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por nome, telefone, cidade..."
+                placeholder="Buscar por nome, telefone, produto..."
                 className="input pl-9 py-1.5 text-xs w-full"
               />
             </div>
+
+            {/* Filtro de Segmento */}
+            <select
+              value={segmentoFiltro}
+              onChange={(e) => setSegmentoFiltro(e.target.value)}
+              className="input py-1.5 text-xs w-40"
+              aria-label="Filtrar por segmento"
+            >
+              <option value="">Todos Segmentos</option>
+              <option value="moveis_soltos">Móveis Soltos</option>
+              <option value="moveis_planejados">Móveis Planejados</option>
+            </select>
 
             {/* Filtro de Origem */}
             <select
@@ -674,6 +804,26 @@ const CRMIndex: React.FC<PageProps> = ({
                   </option>
                 ))}
               </select>
+            )}
+
+            {/* Toggle Descartes Rápidos de Showroom (desligado por padrão para não poluir) */}
+            {(estatisticas.descartesShowroom || 0) > 0 && (
+              <button
+                type="button"
+                onClick={() => setMostrarDescartesShowroom((v) => !v)}
+                className={clsx(
+                  'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer',
+                  mostrarDescartesShowroom
+                    ? 'bg-rose-50 text-rose-800 border-rose-300'
+                    : 'bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100'
+                )}
+                title="Por padrão, descartes rápidos de showroom não poluem o Kanban mas continuam contabilizados nas métricas"
+              >
+                {mostrarDescartesShowroom ? <Eye size={13} /> : <EyeOff size={13} />}
+                <span>
+                  Descartes Showroom ({estatisticas.descartesShowroom})
+                </span>
+              </button>
             )}
           </div>
 
@@ -936,11 +1086,34 @@ const CRMIndex: React.FC<PageProps> = ({
                                   title="Mais de 3 dias sem contato!"
                                 />
                               )}
-                              <span>{l.nome}</span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span>{l.nome}</span>
+                                  <span
+                                    className={clsx(
+                                      'inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold border',
+                                      l.segmento === 'moveis_soltos'
+                                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                        : 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                    )}
+                                  >
+                                    {l.segmento === 'moveis_soltos' ? 'Soltos' : 'Planejados'}
+                                  </span>
+                                </div>
+                                {(l.categoriaProduto?.nome || l.produtoBuscado) && (
+                                  <p className="text-[10px] font-normal text-stone-500 truncate max-w-[220px] mt-0.5">
+                                    {[l.categoriaProduto?.nome, l.produtoBuscado].filter(Boolean).join(' • ')}
+                                  </p>
+                                )}
+                              </div>
                             </div>
                           </td>
                           <td className="py-3 px-3 text-stone-600">
-                            <div>{l.telefone}</div>
+                            <div>
+                              {l.telefone || (
+                                <span className="text-stone-400 italic text-[11px]">Sem telefone</span>
+                              )}
+                            </div>
                             {l.email && (
                               <div className="text-[11px] text-stone-400 truncate max-w-[160px]">
                                 {l.email}
@@ -975,7 +1148,12 @@ const CRMIndex: React.FC<PageProps> = ({
                             </div>
                           </td>
                           <td className="py-3 px-3">
-                            {l.qualificado ? (
+                            {l.segmento === 'moveis_soltos' ? (
+                              <span className="text-[11px] font-medium text-amber-700 inline-flex items-center gap-1">
+                                <Armchair size={12} />
+                                Fluxo Ágil (Soltos)
+                              </span>
+                            ) : l.qualificado ? (
                               <span className="text-[11px] font-medium text-emerald-600 flex items-center gap-1">
                                 <CheckCircle2 size={13} />
                                 Qualificado
@@ -1030,8 +1208,16 @@ const CRMIndex: React.FC<PageProps> = ({
           onConcluirCompromisso={(compAlvo) => setCompromissoParaConcluir(compAlvo)}
           origensMap={origensMap}
           categoriasProntuarioCatalogo={categoriasProntuarioCatalogo}
+          categoriasProdutoCatalogo={categoriasProdutoCatalogo}
           quadrosKanban={quadrosKanban}
           onMoverParaEtapa={(novoSlug) => moverLeadParaEtapa(selectedLead, novoSlug)}
+          onNovaOportunidadeCriada={(seg) => {
+            if (seg === 'moveis_soltos' && quadrosKanban.some((q) => q.slug === 'moveis_soltos')) {
+              setQuadroSelecionadoSlug('moveis_soltos')
+            } else if (seg === 'moveis_planejados' && quadrosKanban.some((q) => q.slug === 'comercial')) {
+              setQuadroSelecionadoSlug('comercial')
+            }
+          }}
         />
       )}
 
@@ -1055,6 +1241,29 @@ const CRMIndex: React.FC<PageProps> = ({
           clientesCatalogo={clientesCatalogo}
           origensCatalogo={origensCatalogo}
           campanhasCatalogo={campanhasCatalogo}
+          categoriasProdutoCatalogo={categoriasProdutoCatalogo}
+          motivosPerdaCatalogo={motivosPerdaCatalogo}
+          segmentoInicial={
+            quadroAtivo?.slug === 'moveis_soltos' ? 'moveis_soltos' : 'moveis_planejados'
+          }
+          onLeadCriado={(seg, isDescarte) => {
+            if (isDescarte) return
+            if (seg === 'moveis_soltos' && quadrosKanban.some((q) => q.slug === 'moveis_soltos')) {
+              setQuadroSelecionadoSlug('moveis_soltos')
+            } else if (seg === 'moveis_planejados' && quadrosKanban.some((q) => q.slug === 'comercial')) {
+              setQuadroSelecionadoSlug('comercial')
+            }
+          }}
+        />
+      )}
+
+      {/* Modal Completar Pendência Pós-Atendimento direto do CRM */}
+      {pendenciaParaCompletar && (
+        <CompletarPendenciaCrmModal
+          pendencia={pendenciaParaCompletar}
+          categoriasProdutoCatalogo={categoriasProdutoCatalogo}
+          motivosPerdaCatalogo={motivosPerdaCatalogo}
+          onClose={() => setPendenciaParaCompletar(null)}
         />
       )}
 
@@ -1073,7 +1282,12 @@ const CRMIndex: React.FC<PageProps> = ({
           onClose={() => setAgendamentoLead(null)}
           tipos={tiposCompromissoCatalogo}
           colaboradores={colaboradores}
-          leads={leads.map((l) => ({ id: l.id, nome: l.nome, telefone: l.telefone, cidade: l.cidade }))}
+          leads={leads.map((l) => ({
+            id: l.id,
+            nome: l.nome,
+            telefone: l.telefone || '',
+            cidade: l.cidade,
+          }))}
           podeVerEquipe={!isVendedor}
           defaultLeadId={agendamentoLead.id}
           travarLead={true}
@@ -1128,25 +1342,36 @@ function LeadCard({
         </div>
       )}
 
-      {/* Nome e Indicador de Qualificação */}
+      {/* Nome, Segmento e Indicador de Qualificação */}
       <div className="flex items-start justify-between gap-1.5 mb-1.5">
         <div className="min-w-0">
-          <h4 className="font-semibold text-xs text-stone-900 group-hover:text-primary-700 leading-snug">
-            {lead.nome}
-          </h4>
-          {lead.projeto && (
-            <div className="flex items-center gap-1 mt-0.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <h4 className="font-semibold text-xs text-stone-900 group-hover:text-primary-700 leading-snug">
+              {lead.nome}
+            </h4>
+          </div>
+          <div className="flex items-center gap-1 mt-1 flex-wrap">
+            <span
+              className={clsx(
+                'inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold border',
+                lead.segmento === 'moveis_soltos'
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-indigo-50 text-indigo-800 border-indigo-200'
+              )}
+              title={SEGMENTO_LABELS[lead.segmento] || lead.segmentoLabel}
+            >
+              {lead.segmento === 'moveis_soltos' ? <Armchair size={9} /> : <Layers size={9} />}
+              <span>{lead.segmento === 'moveis_soltos' ? 'Soltos' : 'Planejados'}</span>
+            </span>
+            {lead.projeto && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-stone-900 text-amber-300 font-mono font-bold text-[9px]">
                 <FileText size={9} />
                 {lead.projeto.codigo}
               </span>
-              <span className="text-[9px] text-stone-500 truncate">
-                {lead.projeto.statusLabel}
-              </span>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-        {lead.qualificado ? (
+        {lead.segmento !== 'moveis_soltos' && lead.qualificado ? (
           <span
             title="Lead com critérios de qualificação validados (RN001)"
             className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-bold flex-shrink-0"
@@ -1165,15 +1390,38 @@ function LeadCard({
 
       {/* Informações Rápidas */}
       <div className="space-y-1 text-[11px] text-stone-500">
+        {(lead.categoriaProduto?.nome || lead.produtoBuscado) && (
+          <div
+            className="flex items-center gap-1.5 text-[10px] text-stone-700 bg-stone-50 border border-stone-200/70 rounded px-1.5 py-0.5 truncate"
+            title={[lead.categoriaProduto?.nome, lead.produtoBuscado].filter(Boolean).join(' — ')}
+          >
+            <Tag size={10} className="text-amber-600 shrink-0" />
+            <span className="truncate font-medium">
+              {[lead.categoriaProduto?.nome, lead.produtoBuscado].filter(Boolean).join(' • ')}
+            </span>
+          </div>
+        )}
+
         <div className="flex items-center gap-1.5">
-          <Phone size={11} className="text-stone-400" />
-          <span className="truncate">{lead.telefone}</span>
+          <Phone size={11} className="text-stone-400 shrink-0" />
+          <span className={clsx('truncate', !lead.telefone && 'italic text-stone-400')}>
+            {lead.telefone || 'Sem telefone'}
+          </span>
         </div>
 
         {lead.cidade && (
           <div className="flex items-center gap-1.5">
-            <Building2 size={11} className="text-stone-400" />
+            <Building2 size={11} className="text-stone-400 shrink-0" />
             <span className="truncate">{lead.cidade}</span>
+          </div>
+        )}
+
+        {lead.arquiteto && (
+          <div className="flex items-center gap-1.5 text-[10px] text-primary-800 font-medium">
+            <Compass size={10} className="text-primary-600 shrink-0" />
+            <span className="truncate" title={`Especificador: ${lead.arquiteto.nome}`}>
+              {lead.arquiteto.nome}
+            </span>
           </div>
         )}
 
@@ -1253,8 +1501,10 @@ function LeadDrawer({
   onConcluirCompromisso,
   origensMap,
   categoriasProntuarioCatalogo = [],
+  categoriasProdutoCatalogo = [],
   quadrosKanban = [],
   onMoverParaEtapa,
+  onNovaOportunidadeCriada,
 }: {
   lead: LeadItem
   onClose: () => void
@@ -1272,9 +1522,48 @@ function LeadDrawer({
     cor: string
     icone?: string | null
   }>
+  categoriasProdutoCatalogo?: CategoriaProdutoOption[]
   quadrosKanban?: KanbanQuadroCatalogoItem[]
   onMoverParaEtapa?: (novoSlug: string) => void
+  onNovaOportunidadeCriada?: (segmento: SegmentoLeadTipo) => void
 }) {
+  const isSoltos = lead.segmento === 'moveis_soltos'
+  const isPerdido = lead.statusFunil === 'perdido' || lead.statusFunil === 'soltos_perdido'
+  const [mostrarNovaOportunidade, setMostrarNovaOportunidade] = useState(false)
+  const [novoSegOportunidade, setNovoSegOportunidade] = useState<SegmentoLeadTipo>(
+    isSoltos ? 'moveis_planejados' : 'moveis_soltos'
+  )
+  const [novaCatOportunidadeId, setNovaCatOportunidadeId] = useState('')
+  const [novoProdOportunidade, setNovoProdOportunidade] = useState('')
+  const [criandoOportunidade, setCriandoOportunidade] = useState(false)
+
+  useEffect(() => {
+    setMostrarNovaOportunidade(false)
+    setNovoSegOportunidade(lead.segmento === 'moveis_soltos' ? 'moveis_planejados' : 'moveis_soltos')
+    setNovaCatOportunidadeId('')
+    setNovoProdOportunidade('')
+  }, [lead.id, lead.segmento])
+
+  const handleConfirmarNovaOportunidade = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (criandoOportunidade) return
+    setCriandoOportunidade(true)
+    router.post(
+      `/crm/leads/${lead.id}/novo-projeto`,
+      {
+        segmento: novoSegOportunidade,
+        produtoBuscado: novoProdOportunidade.trim() || null,
+        categoriaProdutoId: novaCatOportunidadeId ? Number(novaCatOportunidadeId) : null,
+      },
+      {
+        onSuccess: () => {
+          onNovaOportunidadeCriada?.(novoSegOportunidade)
+          onClose()
+        },
+        onFinish: () => setCriandoOportunidade(false),
+      }
+    )
+  }
   const listaCategorias: Array<{ id?: number; slug: string; nome: string; cor?: string; icone?: string | null }> = useMemo(() => {
     if (categoriasProntuarioCatalogo && categoriasProntuarioCatalogo.length > 0) {
       return categoriasProntuarioCatalogo
@@ -1410,16 +1699,35 @@ function LeadDrawer({
               <h3 className="font-display font-semibold text-stone-900 text-base leading-snug">
                 {lead.nome}
               </h3>
-              {lead.qualificado ? (
-                <span className="badge badge-sucesso text-[10px] flex items-center gap-1">
-                  <CheckCircle2 size={10} /> Qualificado
-                </span>
-              ) : (
-                <span className="badge badge-neutro text-[10px]">Não Qualificado</span>
-              )}
+              <span
+                className={clsx(
+                  'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border',
+                  isSoltos
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                )}
+              >
+                {isSoltos ? <Armchair size={10} /> : <Layers size={10} />}
+                <span>{SEGMENTO_LABELS[lead.segmento] || lead.segmentoLabel || 'Móveis Planejados'}</span>
+              </span>
+              {!isSoltos &&
+                (lead.qualificado ? (
+                  <span className="badge badge-sucesso text-[10px] flex items-center gap-1">
+                    <CheckCircle2 size={10} /> Qualificado
+                  </span>
+                ) : (
+                  <span className="badge badge-neutro text-[10px]">Não Qualificado</span>
+                ))}
             </div>
             <div className="flex items-center gap-2 mt-1 flex-wrap text-xs">
-              <span className="text-stone-600 font-medium">{lead.telefone}</span>
+              <span
+                className={clsx(
+                  'font-medium',
+                  lead.telefone ? 'text-stone-600' : 'text-stone-400 italic'
+                )}
+              >
+                {lead.telefone || 'Sem telefone'}
+              </span>
               <span className="text-stone-300">•</span>
               <a
                 href={urlFichaCliente}
@@ -1431,6 +1739,27 @@ function LeadDrawer({
                 <ExternalLink size={10} />
               </a>
             </div>
+            {(lead.categoriaProduto?.nome || lead.produtoBuscado || lead.arquiteto) && (
+              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap text-[11px]">
+                {(lead.categoriaProduto?.nome || lead.produtoBuscado) && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-700 font-medium">
+                    <Tag size={10} className="text-amber-600 shrink-0" />
+                    <span>
+                      {[lead.categoriaProduto?.nome, lead.produtoBuscado].filter(Boolean).join(' • ')}
+                    </span>
+                  </span>
+                )}
+                {lead.arquiteto && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-50 border border-primary-200/80 text-primary-800 font-medium">
+                    <Compass size={10} className="text-primary-600 shrink-0" />
+                    <span>
+                      {lead.arquiteto.nome}
+                      {lead.arquiteto.escritorio ? ` (${lead.arquiteto.escritorio})` : ''}
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <button
@@ -1443,7 +1772,7 @@ function LeadDrawer({
 
         {/* Barra Compacta de Ações Rápidas */}
         <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-          {!lead.qualificado && lead.statusFunil !== 'perdido' && (
+          {!isSoltos && !lead.qualificado && !isPerdido && (
             <button
               onClick={onQualificar}
               className="btn btn-primary py-1 px-2.5 gap-1 text-[11px] shadow-2xs"
@@ -1453,7 +1782,7 @@ function LeadDrawer({
             </button>
           )}
 
-          {lead.qualificado && lead.statusFunil !== 'perdido' && (
+          {!isSoltos && lead.qualificado && !isPerdido && (
             <button
               onClick={onIniciarBriefing}
               disabled={iniciandoBriefing}
@@ -1475,7 +1804,7 @@ function LeadDrawer({
             </button>
           )}
 
-          {lead.statusFunil !== 'perdido' && (
+          {!isPerdido && (
             <button
               type="button"
               onClick={() => onAgendarCompromisso(lead)}
@@ -1489,25 +1818,20 @@ function LeadDrawer({
 
           <button
             type="button"
-            onClick={() => {
-              router.post(
-                `/crm/leads/${lead.id}/novo-projeto`,
-                {},
-                {
-                  onSuccess: () => {
-                    onClose()
-                  },
-                }
-              )
-            }}
-            className="btn btn-secondary py-1 px-2.5 gap-1 text-[11px] text-stone-800 bg-white hover:bg-stone-50 border-stone-300 shadow-2xs"
-            title="Cria um novo card independente no Kanban do CRM para iniciar outro projeto/briefing para este mesmo cliente"
+            onClick={() => setMostrarNovaOportunidade((v) => !v)}
+            className={clsx(
+              'btn btn-secondary py-1 px-2.5 gap-1 text-[11px] shadow-2xs',
+              mostrarNovaOportunidade
+                ? 'bg-primary-50 text-primary-900 border-primary-300'
+                : 'text-stone-800 bg-white hover:bg-stone-50 border-stone-300'
+            )}
+            title="Abre outro card independente no CRM (Móveis Soltos ou Planejados) para este mesmo cliente"
           >
             <Plus size={12} className="text-primary-600 shrink-0" />
-            <span>Novo Projeto</span>
+            <span>Nova Oportunidade</span>
           </button>
 
-          {lead.statusFunil !== 'perdido' && (
+          {!isPerdido && (
             <button
               onClick={onMarcarPerdido}
               className="btn btn-secondary py-1 px-2 text-[11px] text-rose-600 hover:bg-rose-50 hover:border-rose-300 ml-auto"
@@ -1518,6 +1842,100 @@ function LeadDrawer({
             </button>
           )}
         </div>
+
+        {/* Mini-formulário inline para abrir outra oportunidade (Soltos vs Planejados) para o mesmo cliente */}
+        {mostrarNovaOportunidade && (
+          <form
+            onSubmit={handleConfirmarNovaOportunidade}
+            className="p-3 rounded-xl bg-white border border-primary-200 shadow-xs space-y-2.5 text-xs animate-fade-in"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-stone-800">
+                Nova Oportunidade para {lead.nome}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMostrarNovaOportunidade(false)}
+                className="text-stone-400 hover:text-stone-700"
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setNovoSegOportunidade('moveis_soltos')}
+                className={clsx(
+                  'px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer',
+                  novoSegOportunidade === 'moveis_soltos'
+                    ? 'bg-amber-50 border-amber-500 text-amber-950 font-semibold'
+                    : 'bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100'
+                )}
+              >
+                <span className="flex items-center gap-1.5 text-[11px]">
+                  <Armchair size={12} className="text-amber-600" />
+                  Móveis Soltos
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setNovoSegOportunidade('moveis_planejados')}
+                className={clsx(
+                  'px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer',
+                  novoSegOportunidade === 'moveis_planejados'
+                    ? 'bg-indigo-50 border-indigo-500 text-indigo-950 font-semibold'
+                    : 'bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100'
+                )}
+              >
+                <span className="flex items-center gap-1.5 text-[11px]">
+                  <Layers size={12} className="text-indigo-600" />
+                  Móveis Planejados
+                </span>
+              </button>
+            </div>
+            {categoriasProdutoCatalogo.length > 0 && (
+              <BuscaAutocomplete
+                opcoes={categoriasProdutoCatalogo.map((c) => ({
+                  value: String(c.id),
+                  label: c.nome,
+                }))}
+                value={novaCatOportunidadeId}
+                onChange={setNovaCatOportunidadeId}
+                placeholder="Categoria do produto (opcional)..."
+                textoVazio={(b) => `Nenhuma categoria para "${b}"`}
+                tituloLimpar="Limpar categoria"
+              />
+            )}
+            <input
+              type="text"
+              maxLength={300}
+              value={novoProdOportunidade}
+              onChange={(e) => setNovoProdOportunidade(e.target.value)}
+              placeholder={
+                novoSegOportunidade === 'moveis_soltos'
+                  ? 'Produto buscado (ex: Mesa jantar 180Ø)...'
+                  : 'Ambientes / interesse (ex: Cozinha + Closet)...'
+              }
+              className="input py-1.5 text-xs w-full"
+            />
+            <div className="flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMostrarNovaOportunidade(false)}
+                className="btn btn-secondary py-1 px-2.5 text-[11px]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={criandoOportunidade}
+                className="btn btn-primary py-1 px-2.5 text-[11px]"
+              >
+                {criandoOportunidade ? 'Criando...' : 'Criar Card'}
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Seletor Rápido de Quadro & Etapa do Kanban */}
         {quadrosKanban.length > 0 && onMoverParaEtapa && (
@@ -1630,6 +2048,13 @@ function LeadDrawer({
           {expandirCadastro && (
             <div className="px-3 pb-3 pt-2 border-t border-stone-200/60 grid grid-cols-2 gap-2.5 text-xs bg-white animate-fade-in">
               <div>
+                <p className="text-[10px] font-semibold text-stone-400 uppercase">Segmento</p>
+                <p className="font-medium text-stone-700 mt-0.5">
+                  {SEGMENTO_LABELS[lead.segmento] || lead.segmentoLabel || 'Móveis Planejados'}
+                </p>
+              </div>
+
+              <div>
                 <p className="text-[10px] font-semibold text-stone-400 uppercase">Origem</p>
                 <p className="font-medium text-stone-700 mt-0.5">
                   {(origensMap && origensMap[lead.origem]) || ORIGEM_LABELS[lead.origem] || lead.origem}
@@ -1645,6 +2070,30 @@ function LeadDrawer({
                   {lead.cidade ? `${lead.cidade}${lead.estado ? ` - ${lead.estado}` : ''}` : '—'}
                 </p>
               </div>
+
+              {(lead.categoriaProduto?.nome || lead.produtoBuscado) && (
+                <div>
+                  <p className="text-[10px] font-semibold text-stone-400 uppercase">
+                    Categoria / Produto
+                  </p>
+                  <p className="font-medium text-stone-700 mt-0.5">
+                    {[lead.categoriaProduto?.nome, lead.produtoBuscado].filter(Boolean).join(' • ')}
+                  </p>
+                </div>
+              )}
+
+              {(lead.possuiArquiteto || lead.arquiteto) && (
+                <div className="col-span-2">
+                  <p className="text-[10px] font-semibold text-stone-400 uppercase">
+                    Especificador / Arquiteto
+                  </p>
+                  <p className="font-medium text-primary-800 mt-0.5">
+                    {lead.arquiteto
+                      ? `${lead.arquiteto.nome}${lead.arquiteto.escritorio ? ` (${lead.arquiteto.escritorio})` : ''}`
+                      : 'Sim (especificador ainda não informado)'}
+                  </p>
+                </div>
+              )}
 
               {lead.email && (
                 <div className="col-span-2">
@@ -1967,7 +2416,7 @@ function LeadDrawer({
   )
 }
 
-// === Componente: Modal Novo Lead ===
+// === Componente: Modal Novo Lead (com Descarte Rápido de Showroom) ===
 function NovoLeadModal({
   onClose,
   vendedores,
@@ -1976,6 +2425,10 @@ function NovoLeadModal({
   clientesCatalogo = [],
   origensCatalogo,
   campanhasCatalogo,
+  categoriasProdutoCatalogo = [],
+  motivosPerdaCatalogo = [],
+  segmentoInicial = 'moveis_planejados',
+  onLeadCriado,
 }: {
   onClose: () => void
   vendedores: VendedorOption[]
@@ -1984,6 +2437,10 @@ function NovoLeadModal({
   clientesCatalogo?: ClienteCatalogoOption[]
   origensCatalogo?: { id: number; nome: string; slug: string }[]
   campanhasCatalogo?: { id: number; nome: string }[]
+  categoriasProdutoCatalogo?: CategoriaProdutoOption[]
+  motivosPerdaCatalogo?: MotivoPerdaOption[]
+  segmentoInicial?: SegmentoLeadTipo
+  onLeadCriado?: (segmento: SegmentoLeadTipo, isDescarte?: boolean) => void
 }) {
   const pageProps = usePage<{ user?: { perfil?: string; isSuperuser?: boolean } }>().props
   const user = pageProps.user
@@ -1993,6 +2450,13 @@ function NovoLeadModal({
     user?.perfil === 'gerente_comercial'
   )
 
+  useSincronizarCatalogos([
+    'origensCatalogo',
+    'campanhasCatalogo',
+    'categoriasProdutoCatalogo',
+    'motivosPerdaCatalogo',
+  ])
+
   const [isRefreshing, setIsRefreshing] = useState(false)
 
   const handleRefreshCatalogs = (e?: React.MouseEvent) => {
@@ -2000,7 +2464,7 @@ function NovoLeadModal({
     e?.stopPropagation()
     setIsRefreshing(true)
     router.reload({
-      only: ['origensCatalogo', 'campanhasCatalogo'],
+      only: ['origensCatalogo', 'campanhasCatalogo', 'categoriasProdutoCatalogo', 'motivosPerdaCatalogo'],
       onFinish: () => {
         setIsRefreshing(false)
         toast.success('Catálogos sincronizados!')
@@ -2008,46 +2472,68 @@ function NovoLeadModal({
     })
   }
 
-  // Sincronização automática ao focar de volta na aba ou quando outra aba notificar alteração
-  useEffect(() => {
-    const handleSync = () => {
-      router.reload({ only: ['origensCatalogo', 'campanhasCatalogo'] })
+  const origemPadraoInicial = useMemo(() => {
+    if (origensCatalogo && origensCatalogo.length > 0) {
+      const showroom = origensCatalogo.find((o) => o.slug === 'showroom')
+      return showroom ? showroom.slug : origensCatalogo[0].slug
     }
+    return 'showroom'
+  }, [origensCatalogo])
 
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'plannit_catalogo_updated') {
-        handleSync()
-      }
-    }
+  // Motivos de descarte de showroom (prioriza sem_orcamento e ambos)
+  const motivosDescarteOrdenados = useMemo(() => {
+    return [...motivosPerdaCatalogo]
+      .filter((m) => m.familia === 'sem_orcamento' || m.familia === 'ambos')
+      .sort((a, b) => {
+        const aPrio = a.familia === 'sem_orcamento' ? 0 : 1
+        const bPrio = b.familia === 'sem_orcamento' ? 0 : 1
+        if (aPrio !== bPrio) return aPrio - bPrio
+        return (a.ordem ?? 0) - (b.ordem ?? 0) || a.nome.localeCompare(b.nome)
+      })
+  }, [motivosPerdaCatalogo])
 
-    window.addEventListener('focus', handleSync)
-    window.addEventListener('storage', handleStorage)
-    return () => {
-      window.removeEventListener('focus', handleSync)
-      window.removeEventListener('storage', handleStorage)
-    }
-  }, [])
-
-  const { data, setData, post, processing, errors, reset } = useForm({
+  const { data, setData, post, transform, processing, errors, reset } = useForm({
+    descarteShowroom: false,
+    motivoPerdaId: '',
+    observacao: '',
     clienteId: '',
+    segmento: segmentoInicial as SegmentoLeadTipo,
     nome: '',
     telefone: '',
     email: '',
     cidade: '',
     estado: 'SP',
-    origem: (origensCatalogo && origensCatalogo.length > 0 ? origensCatalogo[0].slug : 'outro'),
+    origem: origemPadraoInicial,
+    origemDescricao: '',
+    categoriaProdutoId: '',
+    produtoBuscado: '',
     campanha: '',
     vendedorId: '',
+    possuiArquiteto: origemPadraoInicial === ORIGEM_ESPECIFICADOR,
     arquitetoId: '',
-    origemDescricao: '',
   })
 
   // Lista local de especificadores para incluir o recém-cadastrado sem recarregar a tela
   const [listaArquitetos, setListaArquitetos] = useState<ArquitetoOption[]>(arquitetos)
+  useEffect(() => {
+    setListaArquitetos(arquitetos)
+  }, [arquitetos])
+
   const [showNovoParceiro, setShowNovoParceiro] = useState(false)
   const [nomeNovoParceiro, setNomeNovoParceiro] = useState('')
   const origemEspecificador = data.origem === ORIGEM_ESPECIFICADOR
   const origemOutro = data.origem === ORIGEM_OUTRO
+  const exibirEspecificador = origemEspecificador || data.possuiArquiteto
+
+  // Prioriza categorias do segmento selecionado na lista do autocomplete
+  const categoriasOrdenadas = useMemo(() => {
+    return [...categoriasProdutoCatalogo].sort((a, b) => {
+      const aMatch = a.segmentoPadrao === data.segmento ? 0 : a.segmentoPadrao === 'ambos' ? 1 : 2
+      const bMatch = b.segmentoPadrao === data.segmento ? 0 : b.segmentoPadrao === 'ambos' ? 1 : 2
+      if (aMatch !== bMatch) return aMatch - bMatch
+      return (a.ordem ?? 0) - (b.ordem ?? 0) || a.nome.localeCompare(b.nome)
+    })
+  }, [categoriasProdutoCatalogo, data.segmento])
 
   const handleSelectClienteExistente = (idStr: string) => {
     if (!idStr) {
@@ -2065,7 +2551,7 @@ function NovoLeadModal({
         nome: cli.nome,
         telefone: cli.telefone || prev.telefone,
         email: cli.email || prev.email,
-        origem: cli.arquitetoId ? ORIGEM_ESPECIFICADOR : prev.origem,
+        possuiArquiteto: cli.arquitetoId ? true : prev.possuiArquiteto,
         arquitetoId: cli.arquitetoId ? String(cli.arquitetoId) : prev.arquitetoId,
       }))
     }
@@ -2080,8 +2566,16 @@ function NovoLeadModal({
     setData((prev) => ({
       ...prev,
       origem,
-      arquitetoId: origem === ORIGEM_ESPECIFICADOR ? prev.arquitetoId : '',
+      possuiArquiteto: origem === ORIGEM_ESPECIFICADOR ? true : prev.possuiArquiteto,
       origemDescricao: origem === ORIGEM_OUTRO ? prev.origemDescricao : '',
+    }))
+  }
+
+  const handleTogglePossuiArquiteto = (checked: boolean) => {
+    setData((prev) => ({
+      ...prev,
+      possuiArquiteto: checked,
+      arquitetoId: checked ? prev.arquitetoId : '',
     }))
   }
 
@@ -2091,14 +2585,43 @@ function NovoLeadModal({
         (a, b) => a.nome.localeCompare(b.nome)
       )
     )
-    setData('arquitetoId', String(novo.id))
+    setData((prev) => ({
+      ...prev,
+      possuiArquiteto: true,
+      arquitetoId: String(novo.id),
+    }))
   }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    const segmentoEnviado = data.segmento
+    const isDescarte = data.descarteShowroom
+    transform((formData) => {
+      const temArq = formData.origem === ORIGEM_ESPECIFICADOR || formData.possuiArquiteto
+      return {
+        ...formData,
+        descarteShowroom: formData.descarteShowroom,
+        motivoPerdaId:
+          formData.descarteShowroom && formData.motivoPerdaId
+            ? Number(formData.motivoPerdaId)
+            : undefined,
+        observacao: formData.observacao.trim() || null,
+        nome: formData.nome.trim() || null,
+        clienteId: formData.clienteId ? Number(formData.clienteId) : undefined,
+        telefone: formData.telefone.trim() || null,
+        email: formData.email.trim() || undefined,
+        cidade: formData.cidade.trim() || undefined,
+        campanha: formData.campanha.trim() || undefined,
+        vendedorId: formData.vendedorId ? Number(formData.vendedorId) : undefined,
+        categoriaProdutoId: formData.categoriaProdutoId ? Number(formData.categoriaProdutoId) : null,
+        produtoBuscado: formData.produtoBuscado.trim() || null,
+        possuiArquiteto: temArq,
+        arquitetoId: temArq && formData.arquitetoId ? Number(formData.arquitetoId) : null,
+      }
+    })
     post('/crm/leads', {
       onSuccess: () => {
-        toast.success('Lead cadastrado com sucesso!')
+        onLeadCriado?.(segmentoEnviado, isDescarte)
         reset()
         onClose()
       },
@@ -2108,13 +2631,22 @@ function NovoLeadModal({
   return (
     <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-stone-200 animate-scale-in max-h-[92vh] flex flex-col">
-        <div className="p-4 border-b border-stone-100 flex items-center justify-between">
+        <div
+          className={clsx(
+            'p-4 border-b flex items-center justify-between',
+            data.descarteShowroom ? 'bg-rose-50/70 border-rose-200' : 'border-stone-100'
+          )}
+        >
           <div>
             <h3 className="font-display font-semibold text-stone-900 text-base">
-              Cadastrar Novo Card no CRM
+              {data.descarteShowroom
+                ? 'Descarte Rápido de Showroom'
+                : 'Cadastrar Novo Card no CRM'}
             </h3>
             <p className="text-[11px] text-stone-500">
-              Cadastre um novo lead ou inicie um novo card de projeto para um cliente existente
+              {data.descarteShowroom
+                ? 'Registre demanda não atendida em poucos segundos sem poluir o funil ativo'
+                : 'Escolha o segmento (Móveis Soltos ou Planejados) para direcionar ao funil correto'}
             </p>
           </div>
           <button onClick={onClose} className="p-1 text-stone-400 hover:text-stone-700">
@@ -2123,45 +2655,290 @@ function NovoLeadModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs overflow-y-auto">
-          {clientesCatalogo.length > 0 && (
-            <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1.5">
-              <label className="label mb-0 text-stone-700">
-                Cliente já cadastrado? (Opcional — cria um novo card de projeto para o cliente)
-              </label>
-              <BuscaAutocomplete
-                opcoes={clientesCatalogo.map((c) => ({
-                  value: String(c.id),
-                  label: c.nome,
-                  descricao: c.telefone,
-                }))}
-                value={data.clienteId}
-                onChange={handleSelectClienteExistente}
-                placeholder="Buscar cliente existente por nome ou telefone..."
-                textoVazio={(busca) => `Nenhum cliente encontrado para "${busca}"`}
-                tituloLimpar="Desvincular cliente existente"
-              />
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2">
-              <label className="label">Nome Completo *</label>
+          {/* Toggle Descarte Rápido de Showroom (Etapa 03) */}
+          <label
+            className={clsx(
+              'flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer transition-all select-none',
+              data.descarteShowroom
+                ? 'bg-rose-50 border-rose-300 text-rose-950'
+                : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100/70'
+            )}
+          >
+            <span className="flex items-center gap-2.5">
               <input
-                type="text"
-                required
-                value={data.nome}
-                onChange={(e) => setData('nome', e.target.value)}
-                placeholder="Ex: Dra. Juliana Silveira"
-                className="input text-xs"
+                type="checkbox"
+                checked={data.descarteShowroom}
+                onChange={(e) => {
+                  const checked = e.target.checked
+                  setData((prev) => ({
+                    ...prev,
+                    descarteShowroom: checked,
+                    origem: checked ? 'showroom' : prev.origem,
+                    motivoPerdaId:
+                      checked && !prev.motivoPerdaId && motivosDescarteOrdenados.length > 0
+                        ? String(motivosDescarteOrdenados[0].id)
+                        : checked
+                          ? prev.motivoPerdaId
+                          : '',
+                  }))
+                }}
+                className="rounded border-stone-300 text-rose-600 focus:ring-rose-500"
               />
-              {errors.nome && <p className="text-red-500 text-[11px] mt-1">{errors.nome}</p>}
+              <div>
+                <span className="font-semibold text-xs flex items-center gap-1.5">
+                  <Ban size={13} className={data.descarteShowroom ? 'text-rose-600' : 'text-stone-400'} />
+                  Atendimento não evoluiu (Descarte rápido de showroom)
+                </span>
+                <p className="text-[10px] text-stone-500 mt-0.5">
+                  Visitante só conhecendo a loja ou buscando produto não comercializado — nome e telefone opcionais.
+                </p>
+              </div>
+            </span>
+          </label>
+
+          {/* Seletor Visual de Segmento no Topo */}
+          <div>
+            <label className="label">Segmento *</label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setData('segmento', 'moveis_soltos')}
+                className={clsx(
+                  'p-3 rounded-xl border text-left transition-all cursor-pointer',
+                  data.segmento === 'moveis_soltos'
+                    ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-200 text-amber-950'
+                    : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                )}
+              >
+                <div className="flex items-center gap-1.5 font-semibold text-xs">
+                  <Armchair size={15} className="text-amber-600 shrink-0" />
+                  <span>Móveis Soltos</span>
+                </div>
+                <p className="text-[10px] text-stone-500 mt-1 leading-snug">
+                  Showroom / peças soltas (sem briefing ou projeto 3D).
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setData('segmento', 'moveis_planejados')}
+                className={clsx(
+                  'p-3 rounded-xl border text-left transition-all cursor-pointer',
+                  data.segmento === 'moveis_planejados'
+                    ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-200 text-indigo-950'
+                    : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                )}
+              >
+                <div className="flex items-center gap-1.5 font-semibold text-xs">
+                  <Layers size={15} className="text-indigo-600 shrink-0" />
+                  <span>Móveis Planejados</span>
+                </div>
+                <p className="text-[10px] text-stone-500 mt-1 leading-snug">
+                  Sob medida com qualificação (RN001), Briefing e Fila 3D.
+                </p>
+              </button>
             </div>
+          </div>
+
+          {/* MODO ULTRARRÁPIDO: DESCARTE DE SHOWROOM */}
+          {data.descarteShowroom ? (
+            <div className="space-y-3.5 animate-fade-in">
+              {/* Motivo do Descarte (Catálogo Configurações) */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="label mb-0">Motivo do Descarte *</label>
+                  {canManageConfig && (
+                    <a
+                      href="/configuracoes?tab=motivos_perda"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-700 hover:text-primary-800 hover:underline"
+                      title="Gerenciar motivos de perda/descarte em Configurações"
+                    >
+                      <span>Configurar</span>
+                      <ExternalLink size={9} />
+                    </a>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mb-2">
+                  {motivosDescarteOrdenados.slice(0, 6).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setData('motivoPerdaId', String(m.id))}
+                      className={clsx(
+                        'px-2.5 py-2 rounded-lg border text-left text-[11px] font-medium transition-all cursor-pointer',
+                        data.motivoPerdaId === String(m.id)
+                          ? 'bg-rose-50 border-rose-500 text-rose-950 ring-1 ring-rose-300 font-semibold'
+                          : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-50'
+                      )}
+                    >
+                      {m.nome}
+                    </button>
+                  ))}
+                </div>
+                {motivosDescarteOrdenados.length > 6 && (
+                  <select
+                    value={data.motivoPerdaId}
+                    onChange={(e) => setData('motivoPerdaId', e.target.value)}
+                    required
+                    className="input text-xs"
+                  >
+                    <option value="">Outros motivos do catálogo...</option>
+                    {motivosDescarteOrdenados.map((m) => (
+                      <option key={m.id} value={String(m.id)}>
+                        {m.nome}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {errors.motivoPerdaId && (
+                  <p className="text-red-500 text-[11px] mt-1">{errors.motivoPerdaId}</p>
+                )}
+              </div>
+
+              {/* Categoria e Produto Procurado */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-stone-50/90 border border-stone-200/70">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="label mb-0">Categoria Procurada</label>
+                    {canManageConfig && (
+                      <a
+                        href="/configuracoes?tab=categorias_produto"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-700 hover:underline"
+                      >
+                        <span>Configurar</span>
+                        <ExternalLink size={9} />
+                      </a>
+                    )}
+                  </div>
+                  <BuscaAutocomplete
+                    opcoes={categoriasOrdenadas.map((c) => ({
+                      value: String(c.id),
+                      label: c.nome,
+                    }))}
+                    value={data.categoriaProdutoId}
+                    onChange={(val) => setData('categoriaProdutoId', val)}
+                    placeholder="Ex: Berço, Sofá, Mesa..."
+                    textoVazio={(b) => `Nenhuma categoria para "${b}"`}
+                    tituloLimpar="Limpar categoria"
+                  />
+                </div>
+                <div>
+                  <label className="label">Produto Procurado</label>
+                  <input
+                    type="text"
+                    maxLength={300}
+                    value={data.produtoBuscado}
+                    onChange={(e) => setData('produtoBuscado', e.target.value)}
+                    placeholder="Ex: Berço infantil, Poltrona giratória..."
+                    className="input text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Nome e Telefone opcionais */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label">
+                    Nome do Visitante <span className="text-stone-400 font-normal">(opcional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={data.nome}
+                    onChange={(e) => setData('nome', e.target.value)}
+                    placeholder="Padrão: Visitante Showroom"
+                    className="input text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="label">
+                    Telefone <span className="text-stone-400 font-normal">(opcional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={data.telefone}
+                    onChange={(e) => setData('telefone', e.target.value)}
+                    placeholder="(11) 99999-8888"
+                    className="input text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="label">Observação Rápida (opcional)</label>
+                <input
+                  type="text"
+                  maxLength={1000}
+                  value={data.observacao}
+                  onChange={(e) => setData('observacao', e.target.value)}
+                  placeholder="Ex: Procurava linha infantil que não trabalhamos..."
+                  className="input text-xs"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-stone-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="btn btn-secondary btn-sm text-xs"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={processing || !data.motivoPerdaId}
+                  className="btn btn-danger btn-sm text-xs gap-1.5"
+                >
+                  <Ban size={13} />
+                  <span>{processing ? 'Registrando...' : 'Registrar Descarte Rápido'}</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {clientesCatalogo.length > 0 && (
+                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1.5">
+                  <label className="label mb-0 text-stone-700">
+                    Cliente já cadastrado? (Opcional — cria outra oportunidade para o cliente)
+                  </label>
+                  <BuscaAutocomplete
+                    opcoes={clientesCatalogo.map((c) => ({
+                      value: String(c.id),
+                      label: c.nome,
+                      descricao: c.telefone || 'Sem telefone',
+                    }))}
+                    value={data.clienteId}
+                    onChange={handleSelectClienteExistente}
+                    placeholder="Buscar cliente existente por nome ou telefone..."
+                    textoVazio={(busca) => `Nenhum cliente encontrado para "${busca}"`}
+                    tituloLimpar="Desvincular cliente existente"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="label">Nome Completo *</label>
+                  <input
+                    type="text"
+                    required
+                    value={data.nome}
+                    onChange={(e) => setData('nome', e.target.value)}
+                    placeholder="Ex: Dra. Juliana Silveira"
+                    className="input text-xs"
+                  />
+                  {errors.nome && <p className="text-red-500 text-[11px] mt-1">{errors.nome}</p>}
+                </div>
 
             <div>
-              <label className="label">Telefone / WhatsApp *</label>
+              <label className="label">
+                Telefone / WhatsApp <span className="text-stone-400 font-normal">(opcional)</span>
+              </label>
               <input
                 type="text"
-                required
                 value={data.telefone}
                 onChange={(e) => setData('telefone', e.target.value)}
                 placeholder="(11) 99999-8888"
@@ -2242,6 +3019,7 @@ function NovoLeadModal({
                       </option>
                     ))}
               </select>
+              {errors.origem && <p className="text-red-500 text-[11px] mt-1">{errors.origem}</p>}
             </div>
 
             {origemOutro && (
@@ -2266,31 +3044,112 @@ function NovoLeadModal({
               </div>
             )}
 
-            {origemEspecificador && (
-              <div className="col-span-2 animate-fade-in">
+            {/* Categoria e Produto Buscado */}
+            <div className="col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-stone-50/90 border border-stone-200/70">
+              <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="label mb-0">Especificador que indicou</label>
-                  <button
-                    type="button"
-                    onClick={() => abrirNovoParceiro('')}
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-700 hover:text-primary-800 hover:underline"
-                    title="Cadastrar especificador que ainda não está na carteira"
-                  >
-                    <Plus size={9} />
-                    <span>Novo especificador</span>
-                  </button>
+                  <label className="label mb-0">Categoria de Produto</label>
+                  {canManageConfig && (
+                    <a
+                      href="/configuracoes?tab=categorias_produto"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-700 hover:text-primary-800 hover:underline"
+                      title="Configurar categorias de produto em nova aba"
+                    >
+                      <span>Configurar</span>
+                      <ExternalLink size={9} />
+                    </a>
+                  )}
                 </div>
-                <EspecificadorAutocomplete
-                  especificadores={listaArquitetos}
-                  value={data.arquitetoId}
-                  onChange={(id) => setData('arquitetoId', id)}
-                  onCadastrarNovo={abrirNovoParceiro}
+                <BuscaAutocomplete
+                  opcoes={categoriasOrdenadas.map((c) => ({
+                    value: String(c.id),
+                    label: c.nome,
+                    descricao:
+                      c.segmentoPadrao === 'moveis_soltos'
+                        ? 'Móveis Soltos'
+                        : c.segmentoPadrao === 'moveis_planejados'
+                          ? 'Móveis Planejados'
+                          : 'Ambos',
+                  }))}
+                  value={data.categoriaProdutoId}
+                  onChange={(val) => setData('categoriaProdutoId', val)}
+                  placeholder="Ex: Sofá, Mesa de Jantar..."
+                  textoVazio={(b) => `Nenhuma categoria para "${b}"`}
+                  tituloLimpar="Limpar categoria"
                 />
-                {errors.arquitetoId && (
-                  <p className="text-red-500 text-[11px] mt-1">{errors.arquitetoId}</p>
+                {errors.categoriaProdutoId && (
+                  <p className="text-red-500 text-[11px] mt-1">{errors.categoriaProdutoId}</p>
                 )}
               </div>
-            )}
+
+              <div>
+                <label className="label">Produto buscado / Interesse</label>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={data.produtoBuscado}
+                  onChange={(e) => setData('produtoBuscado', e.target.value)}
+                  placeholder={
+                    data.segmento === 'moveis_soltos'
+                      ? 'Ex: Sofá Retrátil M600, Mesa 180Ø'
+                      : 'Ex: Cozinha + Closet Suíte Master'
+                  }
+                  className="input text-xs"
+                />
+                {errors.produtoBuscado && (
+                  <p className="text-red-500 text-[11px] mt-1">{errors.produtoBuscado}</p>
+                )}
+              </div>
+            </div>
+
+            {/* Especificador Desacoplado da Origem */}
+            <div className="col-span-2 p-3 rounded-xl bg-stone-50/90 border border-stone-200/70 space-y-2.5">
+              <label className="flex items-center justify-between gap-2 cursor-pointer select-none">
+                <span className="flex items-center gap-2 text-xs font-semibold text-stone-800">
+                  <input
+                    type="checkbox"
+                    checked={exibirEspecificador}
+                    disabled={origemEspecificador}
+                    onChange={(e) => handleTogglePossuiArquiteto(e.target.checked)}
+                    className="rounded border-stone-300 text-primary-600 focus:ring-primary-500"
+                  />
+                  <span>Possui Especificador / Arquiteto vinculado?</span>
+                </span>
+                {origemEspecificador && (
+                  <span className="text-[10px] font-medium text-primary-700 bg-primary-50 px-2 py-0.5 rounded-full">
+                    Origem Especificador
+                  </span>
+                )}
+              </label>
+
+              {exibirEspecificador && (
+                <div className="animate-fade-in">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="label mb-0">Especificador / Arquiteto</label>
+                    <button
+                      type="button"
+                      onClick={() => abrirNovoParceiro('')}
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-700 hover:text-primary-800 hover:underline"
+                      title="Cadastrar especificador que ainda não está na carteira"
+                    >
+                      <Plus size={9} />
+                      <span>Novo especificador</span>
+                    </button>
+                  </div>
+                  <EspecificadorAutocomplete
+                    especificadores={listaArquitetos}
+                    value={data.arquitetoId}
+                    onChange={(id) => setData('arquitetoId', id)}
+                    onCadastrarNovo={abrirNovoParceiro}
+                  />
+                  {errors.arquitetoId && (
+                    <p className="text-red-500 text-[11px] mt-1">{errors.arquitetoId}</p>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="col-span-2">
               <div className="flex items-center justify-between mb-1">
@@ -2354,6 +3213,8 @@ function NovoLeadModal({
               <span>{processing ? 'Salvando...' : 'Cadastrar Lead'}</span>
             </button>
           </div>
+            </>
+          )}
         </form>
       </div>
 
@@ -2365,6 +3226,261 @@ function NovoLeadModal({
         nomeInicial={nomeNovoParceiro}
         subtitulo="Cadastre só o essencial agora e complete o perfil depois em Especificadores."
       />
+    </div>
+  )
+}
+
+// === Componente: Modal Completar Pendência Pós-Atendimento (via Banner do CRM) ===
+function CompletarPendenciaCrmModal({
+  pendencia,
+  categoriasProdutoCatalogo = [],
+  motivosPerdaCatalogo = [],
+  onClose,
+}: {
+  pendencia: PendenciaPosAtendimentoItem
+  categoriasProdutoCatalogo?: CategoriaProdutoOption[]
+  motivosPerdaCatalogo?: MotivoPerdaOption[]
+  onClose: () => void
+}) {
+  const [segmento, setSegmento] = useState<SegmentoLeadTipo>(
+    pendencia.segmento === 'moveis_planejados' ? 'moveis_planejados' : 'moveis_soltos'
+  )
+  const [desfecho, setDesfecho] = useState('gerou_lead')
+  const [criarLeadNoCrm, setCriarLeadNoCrm] = useState(true)
+  const [clienteNome, setClienteNome] = useState(pendencia.clienteNome || '')
+  const [clienteTelefone, setClienteTelefone] = useState(pendencia.clienteTelefone || '')
+  const [categoriaProdutoId, setCategoriaProdutoId] = useState(
+    pendencia.categoriaProdutoId ? String(pendencia.categoriaProdutoId) : ''
+  )
+  const [produtoBuscado, setProdutoBuscado] = useState(pendencia.produtoBuscado || '')
+  const [motivoPerdaId, setMotivoPerdaId] = useState('')
+  const [observacao, setObservacao] = useState(pendencia.observacao || '')
+  const [salvando, setSalvando] = useState(false)
+
+  const motivosDescarte = useMemo(
+    () =>
+      [...motivosPerdaCatalogo].sort((a, b) => {
+        const aPrio = a.familia === 'sem_orcamento' ? 0 : a.familia === 'ambos' ? 1 : 2
+        const bPrio = b.familia === 'sem_orcamento' ? 0 : b.familia === 'ambos' ? 1 : 2
+        if (aPrio !== bPrio) return aPrio - bPrio
+        return (a.ordem ?? 0) - (b.ordem ?? 0)
+      }),
+    [motivosPerdaCatalogo]
+  )
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (salvando) return
+    setSalvando(true)
+    router.post(
+      `/atendimentos/fila/${pendencia.id}/completar-cadastro`,
+      {
+        desfecho,
+        segmento,
+        categoriaProdutoId: categoriaProdutoId ? Number(categoriaProdutoId) : null,
+        produtoBuscado: produtoBuscado.trim() || null,
+        motivoPerdaId: desfecho === 'nao_evoluiu' && motivoPerdaId ? Number(motivoPerdaId) : null,
+        observacao: observacao.trim() || null,
+        criarLeadNoCrm: desfecho === 'nao_evoluiu' ? false : criarLeadNoCrm,
+        clienteNome: clienteNome.trim() || null,
+        clienteTelefone: clienteTelefone.trim() || null,
+      },
+      {
+        preserveScroll: true,
+        onSuccess: () => onClose(),
+        onFinish: () => setSalvando(false),
+      }
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-200 animate-scale-in max-h-[92vh] flex flex-col">
+        <div className="p-4 border-b border-amber-200/80 bg-amber-50/70 flex items-center justify-between">
+          <div>
+            <h3 className="font-display font-semibold text-stone-900 text-base">
+              Completar Cadastro Pós-Atendimento
+            </h3>
+            <p className="text-[11px] text-stone-600">
+              {pendencia.tipoAtendimentoLabel}
+              {pendencia.clienteNome ? ` • ${pendencia.clienteNome}` : ''}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1 text-stone-400 hover:text-stone-700">
+            <X size={18} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-3.5 text-xs overflow-y-auto">
+          <div>
+            <label className="label">Segmento *</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSegmento('moveis_soltos')}
+                className={clsx(
+                  'p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                  segmento === 'moveis_soltos'
+                    ? 'bg-amber-50 border-amber-500 text-amber-950 font-semibold'
+                    : 'bg-white border-stone-200 text-stone-600'
+                )}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Armchair size={14} className="text-amber-600" /> Móveis Soltos
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSegmento('moveis_planejados')}
+                className={clsx(
+                  'p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                  segmento === 'moveis_planejados'
+                    ? 'bg-indigo-50 border-indigo-500 text-indigo-950 font-semibold'
+                    : 'bg-white border-stone-200 text-stone-600'
+                )}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Layers size={14} className="text-indigo-600" /> Móveis Planejados
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="label">Desfecho *</label>
+            <select
+              value={desfecho}
+              onChange={(e) => {
+                setDesfecho(e.target.value)
+                if (e.target.value === 'nao_evoluiu') {
+                  setCriarLeadNoCrm(false)
+                  if (!motivoPerdaId && motivosDescarte.length > 0) {
+                    setMotivoPerdaId(String(motivosDescarte[0].id))
+                  }
+                }
+              }}
+              className="input text-xs"
+            >
+              <option value="gerou_lead">Novo Lead no CRM</option>
+              <option value="gerou_orcamento">Gerou Orçamento</option>
+              <option value="retorno_agendado">Retorno Agendado</option>
+              <option value="nao_evoluiu">Não Evoluiu (Descarte de Showroom)</option>
+              <option value="outro">Outro Desfecho</option>
+            </select>
+          </div>
+
+          {desfecho === 'nao_evoluiu' ? (
+            <div>
+              <label className="label">Motivo do Descarte *</label>
+              <select
+                required
+                value={motivoPerdaId}
+                onChange={(e) => setMotivoPerdaId(e.target.value)}
+                className="input text-xs"
+              >
+                <option value="">Selecione um motivo...</option>
+                {motivosDescarte.map((m) => (
+                  <option key={m.id} value={String(m.id)}>
+                    {m.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2.5">
+              <label className="flex items-center gap-2 font-semibold text-stone-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={criarLeadNoCrm}
+                  onChange={(e) => setCriarLeadNoCrm(e.target.checked)}
+                  className="rounded border-stone-300 text-primary-600"
+                />
+                <span>
+                  Criar card no quadro{' '}
+                  <strong>
+                    {segmento === 'moveis_soltos' ? 'Móveis Soltos' : 'Kanban Comercial (Planejados)'}
+                  </strong>
+                </span>
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="label">Nome do Cliente {criarLeadNoCrm ? '*' : ''}</label>
+                  <input
+                    type="text"
+                    required={criarLeadNoCrm}
+                    value={clienteNome}
+                    onChange={(e) => setClienteNome(e.target.value)}
+                    placeholder="Nome do cliente"
+                    className="input text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="label">Telefone (opcional)</label>
+                  <input
+                    type="text"
+                    value={clienteTelefone}
+                    onChange={(e) => setClienteTelefone(e.target.value)}
+                    placeholder="(11) 99999-9999"
+                    className="input text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="label">Categoria</label>
+              <BuscaAutocomplete
+                opcoes={categoriasProdutoCatalogo.map((c) => ({
+                  value: String(c.id),
+                  label: c.nome,
+                }))}
+                value={categoriaProdutoId}
+                onChange={setCategoriaProdutoId}
+                placeholder="Ex: Sofá, Mesa..."
+                textoVazio={(b) => `Nenhuma categoria para "${b}"`}
+                tituloLimpar="Limpar"
+              />
+            </div>
+            <div>
+              <label className="label">Produto Buscado</label>
+              <input
+                type="text"
+                maxLength={300}
+                value={produtoBuscado}
+                onChange={(e) => setProdutoBuscado(e.target.value)}
+                placeholder="Ex: Sofá retrátil 2,90m"
+                className="input text-xs"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="label">Observações</label>
+            <textarea
+              rows={2}
+              value={observacao}
+              onChange={(e) => setObservacao(e.target.value)}
+              className="input text-xs w-full resize-none"
+              placeholder="Detalhes do atendimento..."
+            />
+          </div>
+
+          <div className="pt-2 border-t border-stone-100 flex justify-end gap-2">
+            <button type="button" onClick={onClose} className="btn btn-secondary btn-sm text-xs">
+              Depois
+            </button>
+            <button
+              type="submit"
+              disabled={salvando || (desfecho === 'nao_evoluiu' && !motivoPerdaId)}
+              className="btn btn-primary btn-sm text-xs"
+            >
+              {salvando ? 'Salvando...' : 'Concluir Cadastro'}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   )
 }

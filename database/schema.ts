@@ -139,10 +139,14 @@ export class AtendimentoHistoricoEventoSchema extends BaseModel {
 }
 
 export class AtendimentoRegistroSchema extends BaseModel {
-  static $columns = ['arquitetoId', 'clienteId', 'clienteNome', 'clienteTelefone', 'concluidoEm', 'createdAt', 'data', 'desfecho', 'duracaoMinutos', 'foiPuloDeVez', 'id', 'iniciadoEm', 'iniciadoPorId', 'justificativaPulo', 'leadId', 'motivoPulo', 'observacao', 'status', 'tipoAtendimento', 'updatedAt', 'vendedorId', 'vendedorPuladoId'] as const
+  static $columns = ['arquitetoId', 'cadastroPendenteVendedor', 'categoriaProdutoId', 'clienteId', 'clienteNome', 'clienteTelefone', 'concluidoEm', 'createdAt', 'data', 'desfecho', 'duracaoMinutos', 'foiPuloDeVez', 'id', 'iniciadoEm', 'iniciadoPorId', 'justificativaPulo', 'leadId', 'motivoPerdaId', 'motivoPulo', 'observacao', 'pendenciaResolvidaEm', 'pendenciaResolvidaPorId', 'produtoBuscado', 'segmento', 'status', 'tipoAtendimento', 'updatedAt', 'vendedorId', 'vendedorPuladoId'] as const
   $columns = AtendimentoRegistroSchema.$columns
   @column()
   declare arquitetoId: number | null
+  @column()
+  declare cadastroPendenteVendedor: boolean
+  @column()
+  declare categoriaProdutoId: number | null
   @column()
   declare clienteId: number | null
   @column()
@@ -172,9 +176,19 @@ export class AtendimentoRegistroSchema extends BaseModel {
   @column()
   declare leadId: number | null
   @column()
+  declare motivoPerdaId: number | null
+  @column()
   declare motivoPulo: string | null
   @column()
   declare observacao: string | null
+  @column.dateTime()
+  declare pendenciaResolvidaEm: DateTime | null
+  @column()
+  declare pendenciaResolvidaPorId: number | null
+  @column()
+  declare produtoBuscado: string | null
+  @column()
+  declare segmento: string | null
   @column()
   declare status: string
   @column()
@@ -274,6 +288,27 @@ export class CargoSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CategoriasProdutoCatalogoSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'isActive', 'nome', 'ordem', 'segmentoPadrao', 'slug', 'updatedAt'] as const
+  $columns = CategoriasProdutoCatalogoSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare nome: string
+  @column()
+  declare ordem: number
+  @column()
+  declare segmentoPadrao: string
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class CategoriasProntuarioCatalogoSchema extends BaseModel {
   static $columns = ['cor', 'createdAt', 'icone', 'id', 'isActive', 'nome', 'ordem', 'slug', 'updatedAt'] as const
   $columns = CategoriasProntuarioCatalogoSchema.$columns
@@ -327,7 +362,7 @@ export class ClienteSchema extends BaseModel {
   @column()
   declare rgIe: string | null
   @column()
-  declare telefone: string
+  declare telefone: string | null
   @column()
   declare tipo: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
@@ -891,7 +926,7 @@ export class KanbanQuadrosCatalogoSchema extends BaseModel {
 }
 
 export class LeadSchema extends BaseModel {
-  static $columns = ['ambientesInteresse', 'arquitetoId', 'campanha', 'cidade', 'clienteId', 'concorrentePerdido', 'convertidoEmCliente', 'createdAt', 'decisorPresente', 'email', 'estado', 'faixaOrcamento', 'id', 'motivoDesqualificacao', 'motivoPerda', 'nome', 'orcamentoEstimado', 'origem', 'origemDescricao', 'possuiArquiteto', 'prazoObra', 'qualificado', 'qualificadoEm', 'qualificadoPorId', 'statusAlteradoEm', 'statusFunil', 'telefone', 'tipoImovel', 'ultimaInteracaoEm', 'updatedAt', 'vendedorId'] as const
+  static $columns = ['ambientesInteresse', 'arquitetoId', 'campanha', 'categoriaProdutoId', 'cidade', 'clienteId', 'concorrentePerdido', 'convertidoEmCliente', 'createdAt', 'dataFechamentoPerda', 'decisorPresente', 'descarteShowroom', 'email', 'estado', 'faixaOrcamento', 'id', 'motivoDesqualificacao', 'motivoPerda', 'motivoPerdaId', 'nome', 'orcamentoEstimado', 'origem', 'origemDescricao', 'possuiArquiteto', 'prazoObra', 'produtoBuscado', 'qualificado', 'qualificadoEm', 'qualificadoPorId', 'segmento', 'statusAlteradoEm', 'statusFunil', 'telefone', 'tipoImovel', 'ultimaInteracaoEm', 'updatedAt', 'vendedorId'] as const
   $columns = LeadSchema.$columns
   @column()
   declare ambientesInteresse: any | null
@@ -899,6 +934,8 @@ export class LeadSchema extends BaseModel {
   declare arquitetoId: number | null
   @column()
   declare campanha: string | null
+  @column()
+  declare categoriaProdutoId: number | null
   @column()
   declare cidade: string | null
   @column()
@@ -909,8 +946,12 @@ export class LeadSchema extends BaseModel {
   declare convertidoEmCliente: boolean
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column.date()
+  declare dataFechamentoPerda: DateTime | null
   @column()
   declare decisorPresente: boolean
+  @column()
+  declare descarteShowroom: boolean
   @column()
   declare email: string | null
   @column()
@@ -924,6 +965,8 @@ export class LeadSchema extends BaseModel {
   @column()
   declare motivoPerda: string | null
   @column()
+  declare motivoPerdaId: number | null
+  @column()
   declare nome: string
   @column()
   declare orcamentoEstimado: string | null
@@ -936,17 +979,21 @@ export class LeadSchema extends BaseModel {
   @column()
   declare prazoObra: string | null
   @column()
+  declare produtoBuscado: string | null
+  @column()
   declare qualificado: boolean
   @column.dateTime()
   declare qualificadoEm: DateTime | null
   @column()
   declare qualificadoPorId: number | null
+  @column()
+  declare segmento: string
   @column.dateTime()
   declare statusAlteradoEm: DateTime | null
   @column()
   declare statusFunil: string
   @column()
-  declare telefone: string
+  declare telefone: string | null
   @column()
   declare tipoImovel: string | null
   @column.dateTime()
@@ -970,6 +1017,29 @@ export class MetasVisitasConsultorSchema extends BaseModel {
   declare id: number
   @column()
   declare metaVisitasMes: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class MotivosPerdaCatalogoSchema extends BaseModel {
+  static $columns = ['createdAt', 'exigeConcorrente', 'familia', 'id', 'isActive', 'nome', 'ordem', 'slug', 'updatedAt'] as const
+  $columns = MotivosPerdaCatalogoSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare exigeConcorrente: boolean
+  @column()
+  declare familia: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare nome: string
+  @column()
+  declare ordem: number
+  @column()
+  declare slug: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -1203,6 +1273,31 @@ export class RoteirosBriefingSchema extends BaseModel {
   declare titulo: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
+}
+
+export class TemperaturasOrcamentoCatalogoSchema extends BaseModel {
+  static $columns = ['cor', 'createdAt', 'id', 'isActive', 'nome', 'ordem', 'prazoFollowupDias', 'probabilidadeFechamentoPct', 'slug', 'updatedAt'] as const
+  $columns = TemperaturasOrcamentoCatalogoSchema.$columns
+  @column()
+  declare cor: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare nome: string
+  @column()
+  declare ordem: number
+  @column()
+  declare prazoFollowupDias: number
+  @column()
+  declare probabilidadeFechamentoPct: number
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
 }
 
 export class TiposCompromissoCatalogoSchema extends BaseModel {

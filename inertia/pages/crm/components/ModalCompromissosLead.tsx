@@ -279,7 +279,7 @@ export const ModalCompromissosLead: React.FC<ModalCompromissosLeadProps> = ({
                               lead: {
                                 id: lead.id,
                                 nome: lead.nome,
-                                telefone: lead.telefone,
+                                telefone: lead.telefone || '',
                                 cidade: lead.cidade,
                               },
                             })

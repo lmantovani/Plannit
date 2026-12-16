@@ -1,4 +1,4 @@
-import vine from '@vinejs/vine'
+import vine, { SimpleMessagesProvider } from '@vinejs/vine'
 import type { FieldContext } from '@vinejs/vine/types'
 import { DateTime } from 'luxon'
 
@@ -189,6 +189,80 @@ export const updateKanbanEtapaValidator = vine.create({
   tipoEstagio: vine.enum(['aberta', 'ganho', 'perdido', 'desqualificado']).optional(),
   isActive: vine.boolean().optional(),
 })
+
+const comercialMessagesProvider = new SimpleMessagesProvider({
+  'nome.required': 'Informe o nome do item.',
+  'nome.minLength': 'O nome deve ter no mínimo 2 caracteres.',
+  'cor.regex': 'Informe uma cor hexadecimal válida (ex.: #DC2626).',
+  'probabilidadeFechamentoPct.min': 'A probabilidade de fechamento deve estar entre 0% e 100%.',
+  'probabilidadeFechamentoPct.max': 'A probabilidade de fechamento deve estar entre 0% e 100%.',
+  'probabilidadeFechamentoPct.withoutDecimals': 'Informe um percentual inteiro de probabilidade.',
+  'prazoFollowupDias.min': 'O prazo padrão de follow-up deve ser de pelo menos 1 dia.',
+  'prazoFollowupDias.max': 'O prazo padrão de follow-up deve ser no máximo 365 dias.',
+  'prazoFollowupDias.withoutDecimals': 'Informe um número inteiro de dias para o follow-up.',
+  'familia.enum': 'Selecione uma família válida (Com Orçamento, Sem Orçamento ou Ambos).',
+  'segmentoPadrao.enum': 'Selecione um segmento padrão válido (Móveis Soltos, Móveis Planejados ou Ambos).',
+})
+
+export const createTemperaturaOrcamentoValidator = vine.create({
+  nome: vine.string().trim().minLength(2).maxLength(80),
+  slug: vine.string().trim().use(slugOpcionalRule()).nullable().optional(),
+  cor: vine.string().trim().regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/).optional(),
+  probabilidadeFechamentoPct: vine.number().withoutDecimals().min(0).max(100),
+  prazoFollowupDias: vine.number().withoutDecimals().min(1).max(365),
+  ordem: vine.number().min(0).optional(),
+  isActive: vine.boolean().optional(),
+})
+createTemperaturaOrcamentoValidator.messagesProvider = comercialMessagesProvider
+
+export const updateTemperaturaOrcamentoValidator = vine.create({
+  nome: vine.string().trim().minLength(2).maxLength(80).optional(),
+  slug: vine.string().trim().use(slugOpcionalRule()).nullable().optional(),
+  cor: vine.string().trim().regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/).optional(),
+  probabilidadeFechamentoPct: vine.number().withoutDecimals().min(0).max(100).optional(),
+  prazoFollowupDias: vine.number().withoutDecimals().min(1).max(365).optional(),
+  ordem: vine.number().min(0).optional(),
+  isActive: vine.boolean().optional(),
+})
+updateTemperaturaOrcamentoValidator.messagesProvider = comercialMessagesProvider
+
+export const createMotivoPerdaValidator = vine.create({
+  nome: vine.string().trim().minLength(2).maxLength(120),
+  slug: vine.string().trim().use(slugOpcionalRule()).nullable().optional(),
+  familia: vine.enum(['com_orcamento', 'sem_orcamento', 'ambos']).optional(),
+  exigeConcorrente: vine.boolean().optional(),
+  ordem: vine.number().min(0).optional(),
+  isActive: vine.boolean().optional(),
+})
+createMotivoPerdaValidator.messagesProvider = comercialMessagesProvider
+
+export const updateMotivoPerdaValidator = vine.create({
+  nome: vine.string().trim().minLength(2).maxLength(120).optional(),
+  slug: vine.string().trim().use(slugOpcionalRule()).nullable().optional(),
+  familia: vine.enum(['com_orcamento', 'sem_orcamento', 'ambos']).optional(),
+  exigeConcorrente: vine.boolean().optional(),
+  ordem: vine.number().min(0).optional(),
+  isActive: vine.boolean().optional(),
+})
+updateMotivoPerdaValidator.messagesProvider = comercialMessagesProvider
+
+export const createCategoriaProdutoValidator = vine.create({
+  nome: vine.string().trim().minLength(2).maxLength(120),
+  slug: vine.string().trim().use(slugOpcionalRule()).nullable().optional(),
+  segmentoPadrao: vine.enum(['moveis_soltos', 'moveis_planejados', 'ambos']).optional(),
+  ordem: vine.number().min(0).optional(),
+  isActive: vine.boolean().optional(),
+})
+createCategoriaProdutoValidator.messagesProvider = comercialMessagesProvider
+
+export const updateCategoriaProdutoValidator = vine.create({
+  nome: vine.string().trim().minLength(2).maxLength(120).optional(),
+  slug: vine.string().trim().use(slugOpcionalRule()).nullable().optional(),
+  segmentoPadrao: vine.enum(['moveis_soltos', 'moveis_planejados', 'ambos']).optional(),
+  ordem: vine.number().min(0).optional(),
+  isActive: vine.boolean().optional(),
+})
+updateCategoriaProdutoValidator.messagesProvider = comercialMessagesProvider
 
 
 

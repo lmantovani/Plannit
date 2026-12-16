@@ -16,34 +16,50 @@ import {
   AlertTriangle,
   FileText,
   ExternalLink,
+  Armchair,
+  Layers,
+  X,
 } from 'lucide-react'
 
-import type { ClienteData, CategoriaProntuarioCatalogoItem } from './types'
+import type {
+  ClienteData,
+  CategoriaProntuarioCatalogoItem,
+  CategoriaProdutoCatalogoItem,
+} from './types'
 import NovoEnderecoModal from './components/NovoEnderecoModal'
 import ProntuarioClienteSection from './components/ProntuarioClienteSection'
+import BuscaAutocomplete from '~/components/ui/BuscaAutocomplete'
 import { useSincronizarCatalogos } from '~/lib/catalogos'
 
 interface ClienteShowProps {
   cliente: ClienteData
   arquitetos: Array<{ id: number; nome: string; escritorio: string | null }>
   categoriasProntuarioCatalogo?: CategoriaProntuarioCatalogoItem[]
+  categoriasProdutoCatalogo?: CategoriaProdutoCatalogoItem[]
 }
 
 export default function ClienteShow({
   cliente,
   arquitetos,
   categoriasProntuarioCatalogo = [],
+  categoriasProdutoCatalogo = [],
 }: ClienteShowProps) {
   const { user } = usePage<any>().props
-  useSincronizarCatalogos(['categoriasProntuarioCatalogo', 'cliente'])
+  useSincronizarCatalogos(['categoriasProntuarioCatalogo', 'categoriasProdutoCatalogo', 'cliente'])
   const [modalEnderecoAberto, setModalEnderecoAberto] = useState(false)
   const [modoEdicao, setModoEdicao] = useState(false)
   const [criandoNovoProjeto, setCriandoNovoProjeto] = useState(false)
+  const [modalNovaOportunidadeAberto, setModalNovaOportunidadeAberto] = useState(false)
+  const [segmentoOportunidade, setSegmentoOportunidade] = useState<
+    'moveis_soltos' | 'moveis_planejados'
+  >('moveis_soltos')
+  const [categoriaOportunidadeId, setCategoriaOportunidadeId] = useState('')
+  const [produtoOportunidade, setProdutoOportunidade] = useState('')
 
   // Form states de edição
   const [nome, setNome] = useState(cliente.nome)
   const [cpfCnpj, setCpfCnpj] = useState(cliente.cpfCnpj || '')
-  const [telefone, setTelefone] = useState(cliente.telefone)
+  const [telefone, setTelefone] = useState(cliente.telefone || '')
   const [email, setEmail] = useState(cliente.email || '')
   const [rgIe, setRgIe] = useState(cliente.rgIe || '')
   const [profissaoRamo, setProfissaoRamo] = useState(cliente.profissaoRamo || '')
@@ -52,12 +68,22 @@ export default function ClienteShow({
 
   const podeAprovar = ['diretoria', 'gerente_comercial', 'financeiro'].includes(user?.perfil)
 
-  const handleCriarNovoProjetoCrm = () => {
+  const handleCriarNovoProjetoCrm = (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
     setCriandoNovoProjeto(true)
     router.post(
       `/clientes/${cliente.id}/novo-projeto-crm`,
-      {},
       {
+        segmento: segmentoOportunidade,
+        produtoBuscado: produtoOportunidade.trim() || null,
+        categoriaProdutoId: categoriaOportunidadeId ? Number(categoriaOportunidadeId) : null,
+      },
+      {
+        onSuccess: () => {
+          setModalNovaOportunidadeAberto(false)
+          setProdutoOportunidade('')
+          setCategoriaOportunidadeId('')
+        },
         onFinish: () => setCriandoNovoProjeto(false),
       }
     )
@@ -141,13 +167,13 @@ export default function ClienteShow({
 
             <button
               type="button"
-              onClick={handleCriarNovoProjetoCrm}
+              onClick={() => setModalNovaOportunidadeAberto(true)}
               disabled={criandoNovoProjeto}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-60"
-              title="Cria um novo card independente no Kanban do CRM para um novo projeto deste cliente"
+              title="Abre um novo card independente no CRM (Móveis Soltos ou Planejados) para este cliente"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>{criandoNovoProjeto ? 'Criando Card...' : 'Novo Projeto no CRM'}</span>
+              <span>Nova Oportunidade no CRM</span>
             </button>
 
             {!cliente.cadastroAprovado && podeAprovar && (
@@ -380,7 +406,8 @@ export default function ClienteShow({
               <div>
                 <span className="block text-xs text-stone-400 uppercase font-semibold">Contato Principal</span>
                 <span className="text-stone-800 font-medium flex items-center gap-1 mt-0.5">
-                  <Phone className="w-3.5 h-3.5 text-stone-400" /> {cliente.telefone}
+                  <Phone className="w-3.5 h-3.5 text-stone-400" />{' '}
+                  {cliente.telefone || <span className="text-stone-400 italic font-normal">Sem telefone cadastrado</span>}
                 </span>
                 {cliente.email && (
                   <span className="text-xs text-stone-600 flex items-center gap-1 mt-1">
@@ -632,6 +659,136 @@ export default function ClienteShow({
           onClose={() => setModalEnderecoAberto(false)}
           clienteId={cliente.id}
         />
+
+        {/* Modal Nova Oportunidade no CRM (Móveis Soltos vs Planejados) */}
+        {modalNovaOportunidadeAberto && (
+          <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-stone-200 overflow-hidden animate-scale-in">
+              <div className="px-5 py-4 border-b border-stone-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-display font-semibold text-stone-900 text-base">
+                    Nova Oportunidade no CRM
+                  </h3>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Escolha o segmento para abrir um card independente para <strong>{cliente.nome}</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalNovaOportunidadeAberto(false)}
+                  className="p-1 text-stone-400 hover:text-stone-700 rounded-md"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCriarNovoProjetoCrm} className="p-5 space-y-4 text-xs">
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 uppercase mb-2">
+                    Segmento da Oportunidade *
+                  </label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setSegmentoOportunidade('moveis_soltos')}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        segmentoOportunidade === 'moveis_soltos'
+                          ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-200 text-amber-950'
+                          : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-xs">
+                        <Armchair className="w-4 h-4 text-amber-600" />
+                        <span>Móveis Soltos</span>
+                      </div>
+                      <p className="text-[10px] text-stone-500 mt-1 leading-snug">
+                        Fluxo ágil de showroom, sem briefing técnico ou 3D.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSegmentoOportunidade('moveis_planejados')}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        segmentoOportunidade === 'moveis_planejados'
+                          ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-200 text-indigo-950'
+                          : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-xs">
+                        <Layers className="w-4 h-4 text-indigo-600" />
+                        <span>Móveis Planejados</span>
+                      </div>
+                      <p className="text-[10px] text-stone-500 mt-1 leading-snug">
+                        Sob medida com qualificação, briefing e projeto 3D.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
+                {categoriasProdutoCatalogo.length > 0 && (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-stone-600 uppercase mb-1">
+                      Categoria de Produto (Opcional)
+                    </label>
+                    <BuscaAutocomplete
+                      opcoes={categoriasProdutoCatalogo.map((c) => ({
+                        value: String(c.id),
+                        label: c.nome,
+                        descricao:
+                          c.segmentoPadrao === 'moveis_soltos'
+                            ? 'Móveis Soltos'
+                            : c.segmentoPadrao === 'moveis_planejados'
+                              ? 'Móveis Planejados'
+                              : 'Ambos',
+                      }))}
+                      value={categoriaOportunidadeId}
+                      onChange={setCategoriaOportunidadeId}
+                      placeholder="Buscar categoria (ex: Sofá, Mesa de Jantar...)"
+                      textoVazio={(b) => `Nenhuma categoria encontrada para "${b}"`}
+                      tituloLimpar="Limpar categoria"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 uppercase mb-1">
+                    Produto buscado / Interesse (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={300}
+                    value={produtoOportunidade}
+                    onChange={(e) => setProdutoOportunidade(e.target.value)}
+                    placeholder={
+                      segmentoOportunidade === 'moveis_soltos'
+                        ? 'Ex: Sofá retrátil 2,90m + Mesa jantar 180Ø'
+                        : 'Ex: Cozinha + Suíte Master sob medida'
+                    }
+                    className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-xl text-xs focus:bg-white focus:border-primary-500 outline-none"
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-stone-100 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalNovaOportunidadeAberto(false)}
+                    className="px-4 py-2 text-xs font-medium text-stone-600 hover:bg-stone-100 rounded-xl"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={criandoNovoProjeto}
+                    className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-xl shadow-xs disabled:opacity-60"
+                  >
+                    {criandoNovoProjeto ? 'Criando Card...' : 'Criar Oportunidade'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     </AppLayout>
   )

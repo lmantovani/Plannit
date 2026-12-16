@@ -56,6 +56,14 @@ export const FUNIL_ETAPAS: FunilEtapa[] = [
   { key: 'fechado', label: 'Fechado / Vendido', cor: '#16a34a', bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700', quadroSlug: 'comercial', exigeQualificacao: true, tipoEstagio: 'ganho' },
   { key: 'perdido', label: 'Perdido', cor: '#dc2626', bg: 'bg-rose-50', border: 'border-rose-200', text: 'text-rose-700', quadroSlug: 'comercial', exigeQualificacao: false, exigeMotivoPerda: true, tipoEstagio: 'perdido' },
 
+  // Móveis Soltos
+  { key: 'soltos_atendimento', label: 'Atendimento Showroom', cor: '#3b82f6', bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700', quadroSlug: 'moveis_soltos', exigeQualificacao: false },
+  { key: 'soltos_especificacao', label: 'Seleção / Especificação', cor: '#8b5cf6', bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-700', quadroSlug: 'moveis_soltos', exigeQualificacao: false },
+  { key: 'soltos_orcamento', label: 'Orçamento Enviado', cor: '#f59e0b', bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-700', quadroSlug: 'moveis_soltos', exigeQualificacao: false },
+  { key: 'soltos_negociacao', label: 'Em Negociação', cor: '#eab308', bg: 'bg-yellow-50', border: 'border-yellow-200', text: 'text-yellow-800', quadroSlug: 'moveis_soltos', exigeQualificacao: false },
+  { key: 'soltos_vendido', label: 'Vendido', cor: '#16a34a', bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700', quadroSlug: 'moveis_soltos', exigeQualificacao: false, tipoEstagio: 'ganho' },
+  { key: 'soltos_perdido', label: 'Perdido', cor: '#dc2626', bg: 'bg-rose-50', border: 'border-rose-200', text: 'text-rose-700', quadroSlug: 'moveis_soltos', exigeQualificacao: false, exigeMotivoPerda: true, tipoEstagio: 'perdido' },
+
   // Pós-venda (Conferência)
   { key: 'caderno_comercial', label: 'Caderno Comercial', cor: '#0284c7', bg: 'bg-sky-50', border: 'border-sky-200', text: 'text-sky-700', quadroSlug: 'pos_venda_conferencia', exigeQualificacao: true },
   { key: 'aguardando_obra', label: 'Aguardando Obra', cor: '#64748b', bg: 'bg-slate-50', border: 'border-slate-200', text: 'text-slate-700', quadroSlug: 'pos_venda_conferencia', exigeQualificacao: true },
@@ -91,8 +99,18 @@ export const FUNIL_ETAPAS: FunilEtapa[] = [
   { key: 'pos_venda_concluido', label: 'Pós-venda', cor: '#16a34a', bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700', quadroSlug: 'pos_venda_assistencia_tecnica', exigeQualificacao: true, tipoEstagio: 'ganho' },
 ]
 
+export type SegmentoLeadTipo = 'moveis_soltos' | 'moveis_planejados'
+
+export const SEGMENTO_LABELS: Record<string, string> = {
+  moveis_soltos: 'Móveis Soltos',
+  moveis_planejados: 'Móveis Planejados',
+}
+
 export const ORIGEM_LABELS: Record<string, string> = {
   instagram: 'Instagram',
+  whatsapp: 'WhatsApp',
+  email: 'E-mail',
+  captacao: 'Captação',
   indicacao: 'Indicação',
   site_google: 'Site / Google',
   construtora: 'Construtora',

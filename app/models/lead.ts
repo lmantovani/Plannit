@@ -9,9 +9,24 @@ import HistoricoStatusLead from '#models/historico_status_lead'
 import CompromissoAgenda from '#models/compromisso_agenda'
 import Cliente from '#models/cliente'
 import Projeto from '#models/projeto'
+import CategoriaProdutoCatalogo from '#models/categoria_produto_catalogo'
+import MotivoPerdaCatalogo from '#models/motivo_perda_catalogo'
+
+export enum SegmentoLead {
+  MOVEIS_SOLTOS = 'moveis_soltos',
+  MOVEIS_PLANEJADOS = 'moveis_planejados',
+}
+
+export const SEGMENTO_LEAD_LABELS: Record<string, string> = {
+  [SegmentoLead.MOVEIS_SOLTOS]: 'Móveis Soltos',
+  [SegmentoLead.MOVEIS_PLANEJADOS]: 'Móveis Planejados',
+}
 
 export enum OrigemLead {
   INSTAGRAM = 'instagram',
+  WHATSAPP = 'whatsapp',
+  EMAIL = 'email',
+  CAPTACAO = 'captacao',
   INDICACAO = 'indicacao',
   SITE_GOOGLE = 'site_google',
   CONSTRUTORA = 'construtora',
@@ -38,6 +53,14 @@ export enum StatusFunil {
   FECHADO = 'fechado',
   PERDIDO = 'perdido',
   DESQUALIFICADO = 'desqualificado',
+
+  // Quadro Móveis Soltos
+  SOLTOS_ATENDIMENTO = 'soltos_atendimento',
+  SOLTOS_ESPECIFICACAO = 'soltos_especificacao',
+  SOLTOS_ORCAMENTO = 'soltos_orcamento',
+  SOLTOS_NEGOCIACAO = 'soltos_negociacao',
+  SOLTOS_VENDIDO = 'soltos_vendido',
+  SOLTOS_PERDIDO = 'soltos_perdido',
 
   // Quadro 2: Pós-venda (Conferência)
   CADERNO_COMERCIAL = 'caderno_comercial',
@@ -92,6 +115,14 @@ export const STATUS_FUNIL_LABELS: Record<string, string> = {
   [StatusFunil.PERDIDO]: 'Perdido',
   [StatusFunil.DESQUALIFICADO]: 'Desqualificado',
 
+  // Móveis Soltos
+  [StatusFunil.SOLTOS_ATENDIMENTO]: 'Atendimento Showroom',
+  [StatusFunil.SOLTOS_ESPECIFICACAO]: 'Seleção / Especificação',
+  [StatusFunil.SOLTOS_ORCAMENTO]: 'Orçamento Enviado',
+  [StatusFunil.SOLTOS_NEGOCIACAO]: 'Em Negociação',
+  [StatusFunil.SOLTOS_VENDIDO]: 'Vendido',
+  [StatusFunil.SOLTOS_PERDIDO]: 'Perdido',
+
   // Pós-venda (Conferência)
   [StatusFunil.CADERNO_COMERCIAL]: 'Caderno Comercial',
   [StatusFunil.AGUARDANDO_OBRA]: 'Aguardando Obra',
@@ -127,8 +158,11 @@ export const STATUS_FUNIL_LABELS: Record<string, string> = {
   [StatusFunil.POS_VENDA_CONCLUIDO]: 'Pós-venda',
 }
 
-export const ORIGEM_LEAD_LABELS: Record<OrigemLead, string> = {
+export const ORIGEM_LEAD_LABELS: Record<string, string> = {
   [OrigemLead.INSTAGRAM]: 'Instagram',
+  [OrigemLead.WHATSAPP]: 'WhatsApp',
+  [OrigemLead.EMAIL]: 'E-mail',
+  [OrigemLead.CAPTACAO]: 'Captação',
   [OrigemLead.INDICACAO]: 'Indicação',
   [OrigemLead.SITE_GOOGLE]: 'Site / Google',
   [OrigemLead.CONSTRUTORA]: 'Construtora',
@@ -227,6 +261,16 @@ export default class Lead extends LeadSchema {
   })
   declare cliente: BelongsTo<typeof Cliente>
 
+  @belongsTo(() => CategoriaProdutoCatalogo, {
+    foreignKey: 'categoriaProdutoId',
+  })
+  declare categoriaProduto: BelongsTo<typeof CategoriaProdutoCatalogo>
+
+  @belongsTo(() => MotivoPerdaCatalogo, {
+    foreignKey: 'motivoPerdaId',
+  })
+  declare motivoPerdaCatalogo: BelongsTo<typeof MotivoPerdaCatalogo>
+
   @hasOne(() => Projeto, {
     foreignKey: 'leadId',
   })
@@ -243,7 +287,9 @@ export default class Lead extends LeadSchema {
     if (
       this.statusFunil === StatusFunil.FECHADO ||
       this.statusFunil === StatusFunil.PERDIDO ||
-      this.statusFunil === StatusFunil.DESQUALIFICADO
+      this.statusFunil === StatusFunil.DESQUALIFICADO ||
+      this.statusFunil === StatusFunil.SOLTOS_VENDIDO ||
+      this.statusFunil === StatusFunil.SOLTOS_PERDIDO
     ) {
       return false
     }
