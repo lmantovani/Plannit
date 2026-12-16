@@ -42,6 +42,10 @@ import {
   Layers,
   Tag,
   Compass,
+  ClipboardCheck,
+  Ban,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { DateTime } from 'luxon'
@@ -127,6 +131,30 @@ export type LeadProjetoVinculado = {
   briefingStatus: string | null
 }
 
+export type MotivoPerdaOption = {
+  id: number
+  nome: string
+  slug: string
+  familia: 'sem_orcamento' | 'com_orcamento' | 'ambos' | string
+  exigeConcorrente: boolean
+  ordem?: number
+}
+
+export type PendenciaPosAtendimentoItem = {
+  id: number
+  data: string | null
+  tipoAtendimento: string
+  tipoAtendimentoLabel: string
+  clienteNome: string | null
+  clienteTelefone: string | null
+  segmento: string | null
+  categoriaProdutoId: number | null
+  produtoBuscado: string | null
+  observacao: string | null
+  concluidoEm: string | null
+  arquiteto: { id: number; nome: string; escritorio: string | null } | null
+}
+
 export type CategoriaProdutoOption = {
   id: number
   nome: string
@@ -169,6 +197,10 @@ export type LeadItem = {
   qualificadoPor: { id: number; nome: string } | null
   motivoDesqualificacao: string | null
   motivoPerda: string | null
+  motivoPerdaId?: number | null
+  motivoPerdaCatalogo?: MotivoPerdaOption | null
+  descarteShowroom?: boolean
+  dataFechamentoPerda?: string | null
   concorrentePerdido: string | null
   convertidoEmCliente: boolean
   clienteId?: number | null
@@ -192,6 +224,7 @@ export type Estatisticas = {
   ativos: number
   fechados: number
   perdidos: number
+  descartesShowroom?: number
   estagnados: number
 }
 
@@ -228,6 +261,8 @@ export type PageProps = {
     ordem?: number
   }>
   categoriasProdutoCatalogo?: CategoriaProdutoOption[]
+  motivosPerdaCatalogo?: MotivoPerdaOption[]
+  pendenciasPosAtendimento?: PendenciaPosAtendimentoItem[]
   kanbanQuadrosCatalogo?: KanbanQuadroCatalogoItem[]
   filtros: {
     q: string
@@ -298,6 +333,8 @@ const CRMIndex: React.FC<PageProps> = ({
   tiposCompromissoCatalogo = [],
   categoriasProntuarioCatalogo = [],
   categoriasProdutoCatalogo = [],
+  motivosPerdaCatalogo = [],
+  pendenciasPosAtendimento = [],
   kanbanQuadrosCatalogo = [],
   filtros,
   isVendedor,
@@ -306,6 +343,7 @@ const CRMIndex: React.FC<PageProps> = ({
     'kanbanQuadrosCatalogo',
     'categoriasProntuarioCatalogo',
     'categoriasProdutoCatalogo',
+    'motivosPerdaCatalogo',
     'origensCatalogo',
     'campanhasCatalogo',
     'tiposCompromissoCatalogo',
@@ -315,6 +353,9 @@ const CRMIndex: React.FC<PageProps> = ({
   const [search, setSearch] = useState(filtros.q || '')
   const [origemFiltro, setOrigemFiltro] = useState(filtros.origem || '')
   const [segmentoFiltro, setSegmentoFiltro] = useState(filtros.segmento || '')
+  const [mostrarDescartesShowroom, setMostrarDescartesShowroom] = useState(false)
+  const [pendenciaParaCompletar, setPendenciaParaCompletar] =
+    useState<PendenciaPosAtendimentoItem | null>(null)
   const [vendedorFiltro, setVendedorFiltro] = useState<string>(
     filtros.vendedorId ? String(filtros.vendedorId) : ''
   )
@@ -455,8 +496,12 @@ const CRMIndex: React.FC<PageProps> = ({
   // Encontra lead selecionado sempre atualizado
   const selectedLead = leads.find((l) => l.id === selectedLeadId) || null
 
-  // Filtro local em tempo real
+  // Filtro local em tempo real (descartes rápidos de showroom ficam ocultos no Kanban por padrão para não poluir)
   const filteredLeads = leads.filter((l) => {
+    if (l.descarteShowroom && !mostrarDescartesShowroom) {
+      return false
+    }
+
     const termo = search.toLowerCase()
     const matchSearch =
       !search ||
@@ -618,6 +663,44 @@ const CRMIndex: React.FC<PageProps> = ({
       <Head title="CRM & Pipeline Comercial — Líder Móveis Planejados" />
 
       <div className="flex flex-col flex-1 gap-4 max-w-full">
+        {/* Banner de Pendências Pós-Atendimento da Fila (Reunião 26/11) */}
+        {pendenciasPosAtendimento.length > 0 && (
+          <div className="card p-3.5 bg-amber-50/90 border border-amber-300/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="p-1.5 rounded-lg bg-amber-100 text-amber-800 shrink-0 mt-0.5">
+                <ClipboardCheck size={16} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-amber-950">
+                  Você tem {pendenciasPosAtendimento.length}{' '}
+                  {pendenciasPosAtendimento.length === 1
+                    ? 'atendimento da Fila aguardando conclusão de cadastro'
+                    : 'atendimentos da Fila aguardando conclusão de cadastro'}
+                </p>
+                <p className="text-[11px] text-amber-900/90 mt-0.5">
+                  Encerrado pela recepção/gestão para liberar a fila. Complete os dados para abrir o card no CRM ou registrar descarte rápido.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={() => setPendenciaParaCompletar(pendenciasPosAtendimento[0])}
+                className="btn btn-primary btn-sm text-xs gap-1.5"
+              >
+                <ClipboardCheck size={13} />
+                <span>Completar 1ª Pendência</span>
+              </button>
+              <a
+                href="/atendimentos/fila"
+                className="btn btn-secondary btn-sm text-xs bg-white"
+              >
+                Ver na Fila ↗
+              </a>
+            </div>
+          </div>
+        )}
+
         {/* Painel de Métricas */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div className="card p-3 sm:p-4 border-l-4 border-l-stone-600 flex items-center justify-between">
@@ -721,6 +804,26 @@ const CRMIndex: React.FC<PageProps> = ({
                   </option>
                 ))}
               </select>
+            )}
+
+            {/* Toggle Descartes Rápidos de Showroom (desligado por padrão para não poluir) */}
+            {(estatisticas.descartesShowroom || 0) > 0 && (
+              <button
+                type="button"
+                onClick={() => setMostrarDescartesShowroom((v) => !v)}
+                className={clsx(
+                  'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer',
+                  mostrarDescartesShowroom
+                    ? 'bg-rose-50 text-rose-800 border-rose-300'
+                    : 'bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100'
+                )}
+                title="Por padrão, descartes rápidos de showroom não poluem o Kanban mas continuam contabilizados nas métricas"
+              >
+                {mostrarDescartesShowroom ? <Eye size={13} /> : <EyeOff size={13} />}
+                <span>
+                  Descartes Showroom ({estatisticas.descartesShowroom})
+                </span>
+              </button>
             )}
           </div>
 
@@ -1139,16 +1242,28 @@ const CRMIndex: React.FC<PageProps> = ({
           origensCatalogo={origensCatalogo}
           campanhasCatalogo={campanhasCatalogo}
           categoriasProdutoCatalogo={categoriasProdutoCatalogo}
+          motivosPerdaCatalogo={motivosPerdaCatalogo}
           segmentoInicial={
             quadroAtivo?.slug === 'moveis_soltos' ? 'moveis_soltos' : 'moveis_planejados'
           }
-          onLeadCriado={(seg) => {
+          onLeadCriado={(seg, isDescarte) => {
+            if (isDescarte) return
             if (seg === 'moveis_soltos' && quadrosKanban.some((q) => q.slug === 'moveis_soltos')) {
               setQuadroSelecionadoSlug('moveis_soltos')
             } else if (seg === 'moveis_planejados' && quadrosKanban.some((q) => q.slug === 'comercial')) {
               setQuadroSelecionadoSlug('comercial')
             }
           }}
+        />
+      )}
+
+      {/* Modal Completar Pendência Pós-Atendimento direto do CRM */}
+      {pendenciaParaCompletar && (
+        <CompletarPendenciaCrmModal
+          pendencia={pendenciaParaCompletar}
+          categoriasProdutoCatalogo={categoriasProdutoCatalogo}
+          motivosPerdaCatalogo={motivosPerdaCatalogo}
+          onClose={() => setPendenciaParaCompletar(null)}
         />
       )}
 
@@ -2301,7 +2416,7 @@ function LeadDrawer({
   )
 }
 
-// === Componente: Modal Novo Lead ===
+// === Componente: Modal Novo Lead (com Descarte Rápido de Showroom) ===
 function NovoLeadModal({
   onClose,
   vendedores,
@@ -2311,6 +2426,7 @@ function NovoLeadModal({
   origensCatalogo,
   campanhasCatalogo,
   categoriasProdutoCatalogo = [],
+  motivosPerdaCatalogo = [],
   segmentoInicial = 'moveis_planejados',
   onLeadCriado,
 }: {
@@ -2322,8 +2438,9 @@ function NovoLeadModal({
   origensCatalogo?: { id: number; nome: string; slug: string }[]
   campanhasCatalogo?: { id: number; nome: string }[]
   categoriasProdutoCatalogo?: CategoriaProdutoOption[]
+  motivosPerdaCatalogo?: MotivoPerdaOption[]
   segmentoInicial?: SegmentoLeadTipo
-  onLeadCriado?: (segmento: SegmentoLeadTipo) => void
+  onLeadCriado?: (segmento: SegmentoLeadTipo, isDescarte?: boolean) => void
 }) {
   const pageProps = usePage<{ user?: { perfil?: string; isSuperuser?: boolean } }>().props
   const user = pageProps.user
@@ -2337,6 +2454,7 @@ function NovoLeadModal({
     'origensCatalogo',
     'campanhasCatalogo',
     'categoriasProdutoCatalogo',
+    'motivosPerdaCatalogo',
   ])
 
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -2346,7 +2464,7 @@ function NovoLeadModal({
     e?.stopPropagation()
     setIsRefreshing(true)
     router.reload({
-      only: ['origensCatalogo', 'campanhasCatalogo', 'categoriasProdutoCatalogo'],
+      only: ['origensCatalogo', 'campanhasCatalogo', 'categoriasProdutoCatalogo', 'motivosPerdaCatalogo'],
       onFinish: () => {
         setIsRefreshing(false)
         toast.success('Catálogos sincronizados!')
@@ -2362,7 +2480,22 @@ function NovoLeadModal({
     return 'showroom'
   }, [origensCatalogo])
 
+  // Motivos de descarte de showroom (prioriza sem_orcamento e ambos)
+  const motivosDescarteOrdenados = useMemo(() => {
+    return [...motivosPerdaCatalogo]
+      .filter((m) => m.familia === 'sem_orcamento' || m.familia === 'ambos')
+      .sort((a, b) => {
+        const aPrio = a.familia === 'sem_orcamento' ? 0 : 1
+        const bPrio = b.familia === 'sem_orcamento' ? 0 : 1
+        if (aPrio !== bPrio) return aPrio - bPrio
+        return (a.ordem ?? 0) - (b.ordem ?? 0) || a.nome.localeCompare(b.nome)
+      })
+  }, [motivosPerdaCatalogo])
+
   const { data, setData, post, transform, processing, errors, reset } = useForm({
+    descarteShowroom: false,
+    motivoPerdaId: '',
+    observacao: '',
     clienteId: '',
     segmento: segmentoInicial as SegmentoLeadTipo,
     nome: '',
@@ -2462,10 +2595,18 @@ function NovoLeadModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const segmentoEnviado = data.segmento
+    const isDescarte = data.descarteShowroom
     transform((formData) => {
       const temArq = formData.origem === ORIGEM_ESPECIFICADOR || formData.possuiArquiteto
       return {
         ...formData,
+        descarteShowroom: formData.descarteShowroom,
+        motivoPerdaId:
+          formData.descarteShowroom && formData.motivoPerdaId
+            ? Number(formData.motivoPerdaId)
+            : undefined,
+        observacao: formData.observacao.trim() || null,
+        nome: formData.nome.trim() || null,
         clienteId: formData.clienteId ? Number(formData.clienteId) : undefined,
         telefone: formData.telefone.trim() || null,
         email: formData.email.trim() || undefined,
@@ -2480,7 +2621,7 @@ function NovoLeadModal({
     })
     post('/crm/leads', {
       onSuccess: () => {
-        onLeadCriado?.(segmentoEnviado)
+        onLeadCriado?.(segmentoEnviado, isDescarte)
         reset()
         onClose()
       },
@@ -2490,13 +2631,22 @@ function NovoLeadModal({
   return (
     <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-stone-200 animate-scale-in max-h-[92vh] flex flex-col">
-        <div className="p-4 border-b border-stone-100 flex items-center justify-between">
+        <div
+          className={clsx(
+            'p-4 border-b flex items-center justify-between',
+            data.descarteShowroom ? 'bg-rose-50/70 border-rose-200' : 'border-stone-100'
+          )}
+        >
           <div>
             <h3 className="font-display font-semibold text-stone-900 text-base">
-              Cadastrar Novo Card no CRM
+              {data.descarteShowroom
+                ? 'Descarte Rápido de Showroom'
+                : 'Cadastrar Novo Card no CRM'}
             </h3>
             <p className="text-[11px] text-stone-500">
-              Escolha o segmento (Móveis Soltos ou Planejados) para direcionar ao funil correto
+              {data.descarteShowroom
+                ? 'Registre demanda não atendida em poucos segundos sem poluir o funil ativo'
+                : 'Escolha o segmento (Móveis Soltos ou Planejados) para direcionar ao funil correto'}
             </p>
           </div>
           <button onClick={onClose} className="p-1 text-stone-400 hover:text-stone-700">
@@ -2505,9 +2655,50 @@ function NovoLeadModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs overflow-y-auto">
+          {/* Toggle Descarte Rápido de Showroom (Etapa 03) */}
+          <label
+            className={clsx(
+              'flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer transition-all select-none',
+              data.descarteShowroom
+                ? 'bg-rose-50 border-rose-300 text-rose-950'
+                : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100/70'
+            )}
+          >
+            <span className="flex items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={data.descarteShowroom}
+                onChange={(e) => {
+                  const checked = e.target.checked
+                  setData((prev) => ({
+                    ...prev,
+                    descarteShowroom: checked,
+                    origem: checked ? 'showroom' : prev.origem,
+                    motivoPerdaId:
+                      checked && !prev.motivoPerdaId && motivosDescarteOrdenados.length > 0
+                        ? String(motivosDescarteOrdenados[0].id)
+                        : checked
+                          ? prev.motivoPerdaId
+                          : '',
+                  }))
+                }}
+                className="rounded border-stone-300 text-rose-600 focus:ring-rose-500"
+              />
+              <div>
+                <span className="font-semibold text-xs flex items-center gap-1.5">
+                  <Ban size={13} className={data.descarteShowroom ? 'text-rose-600' : 'text-stone-400'} />
+                  Atendimento não evoluiu (Descarte rápido de showroom)
+                </span>
+                <p className="text-[10px] text-stone-500 mt-0.5">
+                  Visitante só conhecendo a loja ou buscando produto não comercializado — nome e telefone opcionais.
+                </p>
+              </div>
+            </span>
+          </label>
+
           {/* Seletor Visual de Segmento no Topo */}
           <div>
-            <label className="label">Segmento da Oportunidade *</label>
+            <label className="label">Segmento *</label>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -2524,7 +2715,7 @@ function NovoLeadModal({
                   <span>Móveis Soltos</span>
                 </div>
                 <p className="text-[10px] text-stone-500 mt-1 leading-snug">
-                  Quadro ágil de Showroom (sem briefing técnico ou projeto 3D).
+                  Showroom / peças soltas (sem briefing ou projeto 3D).
                 </p>
               </button>
 
@@ -2543,45 +2734,204 @@ function NovoLeadModal({
                   <span>Móveis Planejados</span>
                 </div>
                 <p className="text-[10px] text-stone-500 mt-1 leading-snug">
-                  Funil Comercial com qualificação (RN001), Briefing e Fila 3D.
+                  Sob medida com qualificação (RN001), Briefing e Fila 3D.
                 </p>
               </button>
             </div>
           </div>
 
-          {clientesCatalogo.length > 0 && (
-            <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1.5">
-              <label className="label mb-0 text-stone-700">
-                Cliente já cadastrado? (Opcional — cria outra oportunidade para o cliente)
-              </label>
-              <BuscaAutocomplete
-                opcoes={clientesCatalogo.map((c) => ({
-                  value: String(c.id),
-                  label: c.nome,
-                  descricao: c.telefone || 'Sem telefone',
-                }))}
-                value={data.clienteId}
-                onChange={handleSelectClienteExistente}
-                placeholder="Buscar cliente existente por nome ou telefone..."
-                textoVazio={(busca) => `Nenhum cliente encontrado para "${busca}"`}
-                tituloLimpar="Desvincular cliente existente"
-              />
-            </div>
-          )}
+          {/* MODO ULTRARRÁPIDO: DESCARTE DE SHOWROOM */}
+          {data.descarteShowroom ? (
+            <div className="space-y-3.5 animate-fade-in">
+              {/* Motivo do Descarte (Catálogo Configurações) */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="label mb-0">Motivo do Descarte *</label>
+                  {canManageConfig && (
+                    <a
+                      href="/configuracoes?tab=motivos_perda"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-700 hover:text-primary-800 hover:underline"
+                      title="Gerenciar motivos de perda/descarte em Configurações"
+                    >
+                      <span>Configurar</span>
+                      <ExternalLink size={9} />
+                    </a>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mb-2">
+                  {motivosDescarteOrdenados.slice(0, 6).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setData('motivoPerdaId', String(m.id))}
+                      className={clsx(
+                        'px-2.5 py-2 rounded-lg border text-left text-[11px] font-medium transition-all cursor-pointer',
+                        data.motivoPerdaId === String(m.id)
+                          ? 'bg-rose-50 border-rose-500 text-rose-950 ring-1 ring-rose-300 font-semibold'
+                          : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-50'
+                      )}
+                    >
+                      {m.nome}
+                    </button>
+                  ))}
+                </div>
+                {motivosDescarteOrdenados.length > 6 && (
+                  <select
+                    value={data.motivoPerdaId}
+                    onChange={(e) => setData('motivoPerdaId', e.target.value)}
+                    required
+                    className="input text-xs"
+                  >
+                    <option value="">Outros motivos do catálogo...</option>
+                    {motivosDescarteOrdenados.map((m) => (
+                      <option key={m.id} value={String(m.id)}>
+                        {m.nome}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {errors.motivoPerdaId && (
+                  <p className="text-red-500 text-[11px] mt-1">{errors.motivoPerdaId}</p>
+                )}
+              </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2">
-              <label className="label">Nome Completo *</label>
-              <input
-                type="text"
-                required
-                value={data.nome}
-                onChange={(e) => setData('nome', e.target.value)}
-                placeholder="Ex: Dra. Juliana Silveira"
-                className="input text-xs"
-              />
-              {errors.nome && <p className="text-red-500 text-[11px] mt-1">{errors.nome}</p>}
+              {/* Categoria e Produto Procurado */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-stone-50/90 border border-stone-200/70">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="label mb-0">Categoria Procurada</label>
+                    {canManageConfig && (
+                      <a
+                        href="/configuracoes?tab=categorias_produto"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-700 hover:underline"
+                      >
+                        <span>Configurar</span>
+                        <ExternalLink size={9} />
+                      </a>
+                    )}
+                  </div>
+                  <BuscaAutocomplete
+                    opcoes={categoriasOrdenadas.map((c) => ({
+                      value: String(c.id),
+                      label: c.nome,
+                    }))}
+                    value={data.categoriaProdutoId}
+                    onChange={(val) => setData('categoriaProdutoId', val)}
+                    placeholder="Ex: Berço, Sofá, Mesa..."
+                    textoVazio={(b) => `Nenhuma categoria para "${b}"`}
+                    tituloLimpar="Limpar categoria"
+                  />
+                </div>
+                <div>
+                  <label className="label">Produto Procurado</label>
+                  <input
+                    type="text"
+                    maxLength={300}
+                    value={data.produtoBuscado}
+                    onChange={(e) => setData('produtoBuscado', e.target.value)}
+                    placeholder="Ex: Berço infantil, Poltrona giratória..."
+                    className="input text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Nome e Telefone opcionais */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label">
+                    Nome do Visitante <span className="text-stone-400 font-normal">(opcional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={data.nome}
+                    onChange={(e) => setData('nome', e.target.value)}
+                    placeholder="Padrão: Visitante Showroom"
+                    className="input text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="label">
+                    Telefone <span className="text-stone-400 font-normal">(opcional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={data.telefone}
+                    onChange={(e) => setData('telefone', e.target.value)}
+                    placeholder="(11) 99999-8888"
+                    className="input text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="label">Observação Rápida (opcional)</label>
+                <input
+                  type="text"
+                  maxLength={1000}
+                  value={data.observacao}
+                  onChange={(e) => setData('observacao', e.target.value)}
+                  placeholder="Ex: Procurava linha infantil que não trabalhamos..."
+                  className="input text-xs"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-stone-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="btn btn-secondary btn-sm text-xs"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={processing || !data.motivoPerdaId}
+                  className="btn btn-danger btn-sm text-xs gap-1.5"
+                >
+                  <Ban size={13} />
+                  <span>{processing ? 'Registrando...' : 'Registrar Descarte Rápido'}</span>
+                </button>
+              </div>
             </div>
+          ) : (
+            <>
+              {clientesCatalogo.length > 0 && (
+                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1.5">
+                  <label className="label mb-0 text-stone-700">
+                    Cliente já cadastrado? (Opcional — cria outra oportunidade para o cliente)
+                  </label>
+                  <BuscaAutocomplete
+                    opcoes={clientesCatalogo.map((c) => ({
+                      value: String(c.id),
+                      label: c.nome,
+                      descricao: c.telefone || 'Sem telefone',
+                    }))}
+                    value={data.clienteId}
+                    onChange={handleSelectClienteExistente}
+                    placeholder="Buscar cliente existente por nome ou telefone..."
+                    textoVazio={(busca) => `Nenhum cliente encontrado para "${busca}"`}
+                    tituloLimpar="Desvincular cliente existente"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="label">Nome Completo *</label>
+                  <input
+                    type="text"
+                    required
+                    value={data.nome}
+                    onChange={(e) => setData('nome', e.target.value)}
+                    placeholder="Ex: Dra. Juliana Silveira"
+                    className="input text-xs"
+                  />
+                  {errors.nome && <p className="text-red-500 text-[11px] mt-1">{errors.nome}</p>}
+                </div>
 
             <div>
               <label className="label">
@@ -2863,6 +3213,8 @@ function NovoLeadModal({
               <span>{processing ? 'Salvando...' : 'Cadastrar Lead'}</span>
             </button>
           </div>
+            </>
+          )}
         </form>
       </div>
 
@@ -2874,6 +3226,261 @@ function NovoLeadModal({
         nomeInicial={nomeNovoParceiro}
         subtitulo="Cadastre só o essencial agora e complete o perfil depois em Especificadores."
       />
+    </div>
+  )
+}
+
+// === Componente: Modal Completar Pendência Pós-Atendimento (via Banner do CRM) ===
+function CompletarPendenciaCrmModal({
+  pendencia,
+  categoriasProdutoCatalogo = [],
+  motivosPerdaCatalogo = [],
+  onClose,
+}: {
+  pendencia: PendenciaPosAtendimentoItem
+  categoriasProdutoCatalogo?: CategoriaProdutoOption[]
+  motivosPerdaCatalogo?: MotivoPerdaOption[]
+  onClose: () => void
+}) {
+  const [segmento, setSegmento] = useState<SegmentoLeadTipo>(
+    pendencia.segmento === 'moveis_planejados' ? 'moveis_planejados' : 'moveis_soltos'
+  )
+  const [desfecho, setDesfecho] = useState('gerou_lead')
+  const [criarLeadNoCrm, setCriarLeadNoCrm] = useState(true)
+  const [clienteNome, setClienteNome] = useState(pendencia.clienteNome || '')
+  const [clienteTelefone, setClienteTelefone] = useState(pendencia.clienteTelefone || '')
+  const [categoriaProdutoId, setCategoriaProdutoId] = useState(
+    pendencia.categoriaProdutoId ? String(pendencia.categoriaProdutoId) : ''
+  )
+  const [produtoBuscado, setProdutoBuscado] = useState(pendencia.produtoBuscado || '')
+  const [motivoPerdaId, setMotivoPerdaId] = useState('')
+  const [observacao, setObservacao] = useState(pendencia.observacao || '')
+  const [salvando, setSalvando] = useState(false)
+
+  const motivosDescarte = useMemo(
+    () =>
+      [...motivosPerdaCatalogo].sort((a, b) => {
+        const aPrio = a.familia === 'sem_orcamento' ? 0 : a.familia === 'ambos' ? 1 : 2
+        const bPrio = b.familia === 'sem_orcamento' ? 0 : b.familia === 'ambos' ? 1 : 2
+        if (aPrio !== bPrio) return aPrio - bPrio
+        return (a.ordem ?? 0) - (b.ordem ?? 0)
+      }),
+    [motivosPerdaCatalogo]
+  )
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (salvando) return
+    setSalvando(true)
+    router.post(
+      `/atendimentos/fila/${pendencia.id}/completar-cadastro`,
+      {
+        desfecho,
+        segmento,
+        categoriaProdutoId: categoriaProdutoId ? Number(categoriaProdutoId) : null,
+        produtoBuscado: produtoBuscado.trim() || null,
+        motivoPerdaId: desfecho === 'nao_evoluiu' && motivoPerdaId ? Number(motivoPerdaId) : null,
+        observacao: observacao.trim() || null,
+        criarLeadNoCrm: desfecho === 'nao_evoluiu' ? false : criarLeadNoCrm,
+        clienteNome: clienteNome.trim() || null,
+        clienteTelefone: clienteTelefone.trim() || null,
+      },
+      {
+        preserveScroll: true,
+        onSuccess: () => onClose(),
+        onFinish: () => setSalvando(false),
+      }
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-200 animate-scale-in max-h-[92vh] flex flex-col">
+        <div className="p-4 border-b border-amber-200/80 bg-amber-50/70 flex items-center justify-between">
+          <div>
+            <h3 className="font-display font-semibold text-stone-900 text-base">
+              Completar Cadastro Pós-Atendimento
+            </h3>
+            <p className="text-[11px] text-stone-600">
+              {pendencia.tipoAtendimentoLabel}
+              {pendencia.clienteNome ? ` • ${pendencia.clienteNome}` : ''}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1 text-stone-400 hover:text-stone-700">
+            <X size={18} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-3.5 text-xs overflow-y-auto">
+          <div>
+            <label className="label">Segmento *</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSegmento('moveis_soltos')}
+                className={clsx(
+                  'p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                  segmento === 'moveis_soltos'
+                    ? 'bg-amber-50 border-amber-500 text-amber-950 font-semibold'
+                    : 'bg-white border-stone-200 text-stone-600'
+                )}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Armchair size={14} className="text-amber-600" /> Móveis Soltos
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSegmento('moveis_planejados')}
+                className={clsx(
+                  'p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                  segmento === 'moveis_planejados'
+                    ? 'bg-indigo-50 border-indigo-500 text-indigo-950 font-semibold'
+                    : 'bg-white border-stone-200 text-stone-600'
+                )}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Layers size={14} className="text-indigo-600" /> Móveis Planejados
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="label">Desfecho *</label>
+            <select
+              value={desfecho}
+              onChange={(e) => {
+                setDesfecho(e.target.value)
+                if (e.target.value === 'nao_evoluiu') {
+                  setCriarLeadNoCrm(false)
+                  if (!motivoPerdaId && motivosDescarte.length > 0) {
+                    setMotivoPerdaId(String(motivosDescarte[0].id))
+                  }
+                }
+              }}
+              className="input text-xs"
+            >
+              <option value="gerou_lead">Novo Lead no CRM</option>
+              <option value="gerou_orcamento">Gerou Orçamento</option>
+              <option value="retorno_agendado">Retorno Agendado</option>
+              <option value="nao_evoluiu">Não Evoluiu (Descarte de Showroom)</option>
+              <option value="outro">Outro Desfecho</option>
+            </select>
+          </div>
+
+          {desfecho === 'nao_evoluiu' ? (
+            <div>
+              <label className="label">Motivo do Descarte *</label>
+              <select
+                required
+                value={motivoPerdaId}
+                onChange={(e) => setMotivoPerdaId(e.target.value)}
+                className="input text-xs"
+              >
+                <option value="">Selecione um motivo...</option>
+                {motivosDescarte.map((m) => (
+                  <option key={m.id} value={String(m.id)}>
+                    {m.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2.5">
+              <label className="flex items-center gap-2 font-semibold text-stone-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={criarLeadNoCrm}
+                  onChange={(e) => setCriarLeadNoCrm(e.target.checked)}
+                  className="rounded border-stone-300 text-primary-600"
+                />
+                <span>
+                  Criar card no quadro{' '}
+                  <strong>
+                    {segmento === 'moveis_soltos' ? 'Móveis Soltos' : 'Kanban Comercial (Planejados)'}
+                  </strong>
+                </span>
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="label">Nome do Cliente {criarLeadNoCrm ? '*' : ''}</label>
+                  <input
+                    type="text"
+                    required={criarLeadNoCrm}
+                    value={clienteNome}
+                    onChange={(e) => setClienteNome(e.target.value)}
+                    placeholder="Nome do cliente"
+                    className="input text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="label">Telefone (opcional)</label>
+                  <input
+                    type="text"
+                    value={clienteTelefone}
+                    onChange={(e) => setClienteTelefone(e.target.value)}
+                    placeholder="(11) 99999-9999"
+                    className="input text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="label">Categoria</label>
+              <BuscaAutocomplete
+                opcoes={categoriasProdutoCatalogo.map((c) => ({
+                  value: String(c.id),
+                  label: c.nome,
+                }))}
+                value={categoriaProdutoId}
+                onChange={setCategoriaProdutoId}
+                placeholder="Ex: Sofá, Mesa..."
+                textoVazio={(b) => `Nenhuma categoria para "${b}"`}
+                tituloLimpar="Limpar"
+              />
+            </div>
+            <div>
+              <label className="label">Produto Buscado</label>
+              <input
+                type="text"
+                maxLength={300}
+                value={produtoBuscado}
+                onChange={(e) => setProdutoBuscado(e.target.value)}
+                placeholder="Ex: Sofá retrátil 2,90m"
+                className="input text-xs"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="label">Observações</label>
+            <textarea
+              rows={2}
+              value={observacao}
+              onChange={(e) => setObservacao(e.target.value)}
+              className="input text-xs w-full resize-none"
+              placeholder="Detalhes do atendimento..."
+            />
+          </div>
+
+          <div className="pt-2 border-t border-stone-100 flex justify-end gap-2">
+            <button type="button" onClick={onClose} className="btn btn-secondary btn-sm text-xs">
+              Depois
+            </button>
+            <button
+              type="submit"
+              disabled={salvando || (desfecho === 'nao_evoluiu' && !motivoPerdaId)}
+              className="btn btn-primary btn-sm text-xs"
+            >
+              {salvando ? 'Salvando...' : 'Concluir Cadastro'}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   )
 }

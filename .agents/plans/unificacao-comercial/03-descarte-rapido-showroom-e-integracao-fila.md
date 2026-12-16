@@ -23,7 +23,7 @@ Conectar a **Fila de Atendimento (`/atendimentos/fila`)** diretamente ao **CRM (
 ## 2. Tarefas Específicas (Em Ordem de Execução)
 
 ### 2.1. Banco de Dados & Migrations
-- [ ] **T3.1 — Criar migration adicionando campos de atendimento, descarte e pendência de pós-atendimento:**
+- [x] **T3.1 — Criar migration adicionando campos de atendimento, descarte e pendência de pós-atendimento:**
   - Em `leads`:
     - `descarte_showroom`: `boolean` not nullable default `false` (distingue descarte rápido de showroom de uma perda após orçamento).
     - `motivo_perda_id`: integer unsigned nullable FK → `motivos_perda_catalogo.id` (`onDelete('SET NULL')`).
@@ -37,10 +37,10 @@ Conectar a **Fila de Atendimento (`/atendimentos/fila`)** diretamente ao **CRM (
     - `pendencia_resolvida_em`: `timestamp` nullable.
     - `pendencia_resolvida_por_id`: integer unsigned nullable FK → `users.id` (`onDelete('SET NULL')`).
     - Índice em `(vendedor_id, cadastro_pendente_vendedor)` para listagem rápida de pendências.
-- [ ] **T3.2 — Executar `node ace migration:run`** para regenerar `database/schema.ts`.
+- [x] **T3.2 — Executar `node ace migration:run`** para regenerar `database/schema.ts`.
 
 ### 2.2. Backend — `LeadsController` e `AtendimentosFilaController`
-- [ ] **T3.3 — Atualizar `app/validators/lead.ts` e `LeadsController.store`:**
+- [x] **T3.3 — Atualizar `app/validators/lead.ts` e `LeadsController.store`:**
   - Aceitar `descarteShowroom: boolean`, `motivoPerdaId` (obrigatório e validado ativo em `motivos_perda_catalogo` quando `descarteShowroom === true`), `categoriaProdutoId`, `produtoBuscado`.
   - Quando `descarteShowroom === true`:
     - `nome` aceita valor padrão se vazio (ex.: `"Visitante Showroom"`), `telefone` opcional.
@@ -48,7 +48,7 @@ Conectar a **Fila de Atendimento (`/atendimentos/fila`)** diretamente ao **CRM (
   - No `LeadsController.index`:
     - Carregar `motivosPerdaCatalogo` (ativos + ordenados) e a contagem/lista de `pendenciasPosAtendimento` do vendedor logado (para o banner de alerta no topo do `/crm`).
     - No Kanban padrão, **não poluir** a coluna de Perdidos com descartes rápidos de showroom (oferecer toggle *"Exibir descartes rápidos de showroom"* desligado por padrão na visão Kanban, mas sempre contabilizado nas métricas/relatórios).
-- [ ] **T3.4 — Atualizar `app/validators/atendimento_fila.ts`, `start/routes.ts` e `AtendimentosFilaController`:**
+- [x] **T3.4 — Atualizar `app/validators/atendimento_fila.ts`, `start/routes.ts` e `AtendimentosFilaController`:**
   - Em `index`: enviar `categoriasProdutoCatalogo`, `motivosPerdaCatalogo` (ativos + ordenados) e `pendenciasCadastro` (atendimentos com `cadastro_pendente_vendedor = true` — vendedor vê apenas as suas; gestores veem todas com indicação do vendedor responsável).
   - Em `concluirAtendimento`:
     - Aceitar `gerarPendenciaVendedor: boolean` (habilitado quando `user.id !== registro.vendedorId`), `segmento`, `categoriaProdutoId`, `produtoBuscado`, `motivoPerdaId`.
@@ -60,12 +60,12 @@ Conectar a **Fila de Atendimento (`/atendimentos/fila`)** diretamente ao **CRM (
     - Permite resolver um atendimento com `cadastro_pendente_vendedor = true`: informa `segmento`, `categoriaProdutoId`, `produtoBuscado`, `desfecho`, `motivoPerdaId` (se `nao_evoluiu`), `criarLeadNoCrm` (se evoluiu) e observação; grava `cadastroPendenteVendedor = false`, `pendenciaResolvidaEm = now`, `pendenciaResolvidaPorId = user.id` em `db.transaction`.
 
 ### 2.3. Frontend — `/crm` e `/atendimentos/fila`
-- [ ] **T3.5 — Atualizar Modal "Novo Lead" e topo do CRM em `inertia/pages/crm/index.tsx`:**
+- [x] **T3.5 — Atualizar Modal "Novo Lead" e topo do CRM em `inertia/pages/crm/index.tsx`:**
   - Adicionar toggle/checkbox destacado: **`Atendimento não evoluiu (Descarte rápido de showroom)`**.
   - Ao ativar, alterna para o modo ultrarrápido (Segmento, Categoria/Produto procurado, Motivo do descarte com botões/select + atalho *"Configurar ↗"* para gestores, e Nome/Telefone opcionais).
   - Conectar `useSincronizarCatalogos` incluindo `motivosPerdaCatalogo` e `categoriasProdutoCatalogo`.
   - Se o vendedor possuir atendimentos pendentes de conclusão (`pendenciasPosAtendimento.length > 0`), exibir banner compacto no topo do `/crm` com botão para abrir o modal de completar o cadastro direto ou ir para `/atendimentos/fila`.
-- [ ] **T3.6 — Atualizar `inertia/pages/atendimentos/fila.tsx`:**
+- [x] **T3.6 — Atualizar `inertia/pages/atendimentos/fila.tsx`:**
   - **Modal "Concluir Atendimento":**
     - Quando o usuário logado **não for o vendedor** daquele atendimento, mostrar em destaque no topo o modo padrão **"Concluir rápido e gerar pendência para [Nome do Vendedor] completar o cadastro"** (1 clique para liberar a fila!), com toggle *"Já sei os detalhes — preencher desfecho agora"*.
     - No preenchimento completo: seleção em botões de `Segmento` (`Móveis Soltos` / `Móveis Planejados`), `Categoria / Produto buscado`, seleção rápida de `Motivo do Descarte` (quando `Não Evoluiu`, filtrando família `sem_orcamento` / `ambos` + atalho *"Configurar ↗"*) e indicação clara de em qual quadro do CRM o card será aberto.
@@ -74,12 +74,12 @@ Conectar a **Fila de Atendimento (`/atendimentos/fila`)** diretamente ao **CRM (
   - Exibir na tabela de Métricas/Auditoria da Fila o segmento, motivo e status de pendência quando aplicável.
 
 ### 2.4. Testes Automatizados & Verificação
-- [ ] **T3.7 — Escrever testes funcionais Japa (`tests/functional/descarte_rapido_showroom.spec.ts` + atualização em `atendimentos_fila.spec.ts`):**
+- [x] **T3.7 — Escrever testes funcionais Japa (`tests/functional/descarte_rapido_showroom.spec.ts` + atualização em `atendimentos_fila.spec.ts`):**
   - Criar descarte rápido no CRM sem nome/telefone obrigatórios, exigindo `motivoPerdaId` ativo (rejeitando motivo inativo/inexistente).
   - Concluir atendimento na Fila como `nao_evoluiu` exigindo `motivoPerdaId`.
   - Concluir atendimento na Fila criando lead de `moveis_soltos` → verifica criação em `soltos_atendimento` com `produtoBuscado` e `arquitetoId`.
   - **Pendência de terceiro:** Recepção/Gerente conclui atendimento de outro vendedor com `gerarPendenciaVendedor: true` → libera a fila, marca `cadastroPendenteVendedor = true`, aparece para o vendedor responsável, e ao chamar `POST /atendimentos/fila/:id/completar-cadastro` resolve a pendência e cria o card no CRM (ou grava descarte com motivo); outro vendedor não pode resolver a pendência de colega (`403`).
-- [ ] **T3.8 — Rodar `npm run typecheck`, `npm run build` e testes funcionais Japa.**
+- [x] **T3.8 — Rodar `npm run typecheck`, `npm run build` e testes funcionais Japa.**
 
 ---
 

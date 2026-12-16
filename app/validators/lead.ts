@@ -53,8 +53,30 @@ const telefoneOpcionalRule = vine.createRule((value: unknown, _options, field: F
   field.mutate(trimmed, field)
 })
 
+const nomeOpcionalNoDescarteRule = vine.createRule(
+  (value: unknown, _options, field: FieldContext) => {
+    if (value === null || value === undefined) return
+    if (typeof value !== 'string') return
+    const trimmed = value.trim()
+    if (trimmed === '') {
+      field.mutate(null, field)
+      return
+    }
+    if (trimmed.length < 2) {
+      field.report('O nome deve ter no mínimo 2 caracteres.', 'nomeOpcionalNoDescarte', field)
+      return
+    }
+    if (trimmed.length > 200) {
+      field.report('O nome deve ter no máximo 200 caracteres.', 'nomeOpcionalNoDescarte', field)
+      return
+    }
+    field.mutate(trimmed, field)
+  }
+)
+
 export const createLeadValidator = vine.create({
-  nome: vine.string().trim().minLength(2).maxLength(200),
+  descarteShowroom: vine.boolean().optional(),
+  nome: vine.string().use(nomeOpcionalNoDescarteRule()).nullable().optional(),
   telefone: vine.string().use(telefoneOpcionalRule()).nullable().optional(),
   email: vine.string().email().nullable().optional(),
   cidade: vine.string().trim().maxLength(100).nullable().optional(),
@@ -73,6 +95,19 @@ export const createLeadValidator = vine.create({
     })
     .nullable()
     .optional(),
+  motivoPerdaId: vine
+    .number()
+    .positive()
+    .exists({
+      table: 'motivos_perda_catalogo',
+      column: 'id',
+      filter: (db) => {
+        db.where('is_active', true)
+      },
+    })
+    .optional()
+    .requiredWhen('descarteShowroom', '=', true),
+  observacao: vine.string().trim().maxLength(1000).nullable().optional(),
   origem: vine
     .string()
     .trim()
@@ -129,6 +164,8 @@ createLeadValidator.messagesProvider = new SimpleMessagesProvider({
   'campanha.database.exists': 'Selecione uma campanha ativa do catálogo.',
   'origem.database.exists': 'Selecione uma origem ativa do catálogo.',
   'categoriaProdutoId.database.exists': 'Selecione uma categoria de produto ativa do catálogo.',
+  'motivoPerdaId.required': 'Selecione o motivo do descarte de showroom.',
+  'motivoPerdaId.database.exists': 'Selecione um motivo de perda/descarte ativo do catálogo.',
   'origemDescricao.required': 'Informe qual é a origem do lead.',
   'origemDescricao.minLength': 'Descreva a origem com no mínimo 2 caracteres.',
 })

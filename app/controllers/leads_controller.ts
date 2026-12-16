@@ -19,6 +19,11 @@ import CampanhaLead from '#models/campanha_lead'
 import TipoCompromissoCatalogo from '#models/tipo_compromisso_catalogo'
 import CategoriaProntuarioCatalogo from '#models/categoria_prontuario_catalogo'
 import CategoriaProdutoCatalogo from '#models/categoria_produto_catalogo'
+import MotivoPerdaCatalogo from '#models/motivo_perda_catalogo'
+import AtendimentoRegistro, {
+  StatusAtendimentoRegistro,
+  TIPO_ATENDIMENTO_LABELS,
+} from '#models/atendimento_registro'
 import KanbanQuadroCatalogo from '#models/kanban_quadro_catalogo'
 import KanbanEtapaCatalogo from '#models/kanban_etapa_catalogo'
 import { StatusCompromisso } from '#models/compromisso_agenda'
@@ -137,6 +142,9 @@ export default class LeadsController {
       .preload('qualificadoPor', (qQuery) => qQuery.select('id', 'nome', 'email'))
       .preload('arquiteto', (aQuery) => aQuery.select('id', 'nome', 'escritorio'))
       .preload('categoriaProduto', (cpQuery) => cpQuery.select('id', 'nome', 'slug', 'segmentoPadrao'))
+      .preload('motivoPerdaCatalogo', (mpQuery) =>
+        mpQuery.select('id', 'nome', 'slug', 'familia', 'exigeConcorrente')
+      )
       .preload('projeto', (pQuery) => {
         pQuery.where('arquivado', false).preload('briefing')
       })
@@ -200,6 +208,7 @@ export default class LeadsController {
           l.statusFunil === StatusFunil.PERDIDO ||
           l.statusFunil === StatusFunil.SOLTOS_PERDIDO
       ).length,
+      descartesShowroom: rawLeads.filter((l) => Boolean(l.descarteShowroom)).length,
       estagnados: rawLeads.filter((l) => l.precisaAtencao).length,
     }
 
@@ -323,6 +332,18 @@ export default class LeadsController {
         qualificadoPor: lead.qualificadoPor ? { id: lead.qualificadoPor.id, nome: lead.qualificadoPor.nome } : null,
         motivoDesqualificacao: lead.motivoDesqualificacao,
         motivoPerda: lead.motivoPerda,
+        motivoPerdaId: lead.motivoPerdaId || null,
+        motivoPerdaCatalogo: lead.motivoPerdaCatalogo
+          ? {
+              id: lead.motivoPerdaCatalogo.id,
+              nome: lead.motivoPerdaCatalogo.nome,
+              slug: lead.motivoPerdaCatalogo.slug,
+              familia: lead.motivoPerdaCatalogo.familia,
+              exigeConcorrente: Boolean(lead.motivoPerdaCatalogo.exigeConcorrente),
+            }
+          : null,
+        descarteShowroom: Boolean(lead.descarteShowroom),
+        dataFechamentoPerda: lead.dataFechamentoPerda ? lead.dataFechamentoPerda.toISODate() : null,
         concorrentePerdido: lead.concorrentePerdido,
         convertidoEmCliente: lead.convertidoEmCliente,
         clienteId: lead.clienteId || null,
@@ -421,6 +442,21 @@ export default class LeadsController {
       .orderBy('ordem', 'asc')
       .orderBy('nome', 'asc')
 
+    const motivosPerdaCatalogo = await MotivoPerdaCatalogo.query()
+      .where('isActive', true)
+      .orderBy('ordem', 'asc')
+      .orderBy('nome', 'asc')
+
+    // Pendências de cadastro pós-atendimento do vendedor logado (quando terceiro concluiu na Fila)
+    const pendenciasPosAtendimentoRows = await AtendimentoRegistro.query()
+      .where('status', StatusAtendimentoRegistro.CONCLUIDO)
+      .where('cadastro_pendente_vendedor', true)
+      .where('vendedor_id', user.id)
+      .preload('vendedor', (q) => q.select('id', 'nome'))
+      .preload('arquiteto', (q) => q.select('id', 'nome', 'escritorio'))
+      .orderBy('concluido_em', 'desc')
+      .limit(20)
+
     const clientesCatalogo = await Cliente.query()
       .where('isActive', true)
       .select('id', 'nome', 'telefone', 'email', 'arquitetoId')
@@ -476,6 +512,30 @@ export default class LeadsController {
         segmentoPadrao: cat.segmentoPadrao,
         ordem: cat.ordem,
       })),
+      motivosPerdaCatalogo: motivosPerdaCatalogo.map((mp) => ({
+        id: mp.id,
+        nome: mp.nome,
+        slug: mp.slug,
+        familia: mp.familia,
+        exigeConcorrente: Boolean(mp.exigeConcorrente),
+        ordem: mp.ordem,
+      })),
+      pendenciasPosAtendimento: pendenciasPosAtendimentoRows.map((reg) => ({
+        id: reg.id,
+        data: reg.data ? reg.data.toISODate() : null,
+        tipoAtendimento: reg.tipoAtendimento,
+        tipoAtendimentoLabel: TIPO_ATENDIMENTO_LABELS[reg.tipoAtendimento] || reg.tipoAtendimento,
+        clienteNome: reg.clienteNome,
+        clienteTelefone: reg.clienteTelefone,
+        segmento: reg.segmento || null,
+        categoriaProdutoId: reg.categoriaProdutoId || null,
+        produtoBuscado: reg.produtoBuscado || null,
+        observacao: reg.observacao || null,
+        concluidoEm: reg.concluidoEm ? reg.concluidoEm.toISO() : null,
+        arquiteto: reg.arquiteto
+          ? { id: reg.arquiteto.id, nome: reg.arquiteto.nome, escritorio: reg.arquiteto.escritorio }
+          : null,
+      })),
       kanbanQuadrosCatalogo: kanbanQuadrosCatalogo.map((q) => ({
         id: q.id,
         nome: q.nome,
@@ -526,8 +586,25 @@ export default class LeadsController {
     }
 
     const segmento = payload.segmento || SegmentoLead.MOVEIS_PLANEJADOS
-    const origemFinal = payload.origem || OrigemLead.OUTRO
+    const descarteShowroom = Boolean(payload.descarteShowroom)
+    const origemFinal = payload.origem || (descarteShowroom ? OrigemLead.SHOWROOM : OrigemLead.OUTRO)
     const telefoneNormalizado = payload.telefone || null
+
+    if (!descarteShowroom && (!payload.nome || payload.nome.trim().length < 2)) {
+      if (this.wantsJson(request)) {
+        return response.unprocessableEntity({
+          errors: [
+            {
+              field: 'nome',
+              rule: 'required',
+              message: 'Informe o nome completo do lead (mínimo 2 caracteres).',
+            },
+          ],
+        })
+      }
+      session.flash('error', 'Informe o nome completo do lead (mínimo 2 caracteres).')
+      return response.redirect().back()
+    }
 
     // Especificador desacoplado da origem: aceito em qualquer origem quando possuiArquiteto está ativo
     // ou quando origem === 'arquiteto'. Se o usuário desmarcar possuiArquiteto (false), descarta arquitetoId.
@@ -538,6 +615,109 @@ export default class LeadsController {
           ? Boolean(payload.possuiArquiteto)
           : Boolean(payload.arquitetoId)
     const arquitetoId = possuiArquitetoFinal ? payload.arquitetoId || null : null
+
+    // Fluxo de Descarte Rápido de Showroom (Etapa 03): registra demanda não atendida sem poluir carteira/funil ativo
+    if (descarteShowroom) {
+      const motivoCatalogo = payload.motivoPerdaId
+        ? await MotivoPerdaCatalogo.query()
+            .where('id', payload.motivoPerdaId)
+            .where('isActive', true)
+            .first()
+        : null
+
+      if (!motivoCatalogo) {
+        if (this.wantsJson(request)) {
+          return response.unprocessableEntity({
+            errors: [
+              {
+                field: 'motivoPerdaId',
+                rule: 'required',
+                message: 'Selecione um motivo de descarte ativo do catálogo.',
+              },
+            ],
+          })
+        }
+        session.flash('error', 'Selecione um motivo de descarte ativo do catálogo.')
+        return response.redirect().back()
+      }
+
+      const categoriaSelecionada = payload.categoriaProdutoId
+        ? await CategoriaProdutoCatalogo.find(payload.categoriaProdutoId)
+        : null
+
+      const nomeDescarte =
+        payload.nome?.trim() ||
+        (payload.produtoBuscado?.trim()
+          ? `Visitante Showroom — ${payload.produtoBuscado.trim().slice(0, 120)}`
+          : categoriaSelecionada
+            ? `Visitante Showroom — ${categoriaSelecionada.nome}`
+            : 'Visitante Showroom')
+
+      const statusPerdido = await this.resolverEtapaPerdidoPorSegmento(segmento)
+      const dataHoje = DateTime.now().setZone('America/Sao_Paulo')
+
+      const leadDescarte = await Lead.create({
+        nome: nomeDescarte,
+        telefone: telefoneNormalizado,
+        email: payload.email || null,
+        cidade: payload.cidade || null,
+        estado: payload.estado || null,
+        segmento,
+        produtoBuscado: payload.produtoBuscado || null,
+        categoriaProdutoId: payload.categoriaProdutoId || null,
+        origem: origemFinal,
+        origemDescricao: origemFinal === OrigemLead.OUTRO ? payload.origemDescricao || null : null,
+        campanha: payload.campanha || null,
+        vendedorId: vendedorId || null,
+        arquitetoId,
+        possuiArquiteto: possuiArquitetoFinal,
+        clienteId: payload.clienteId || null,
+        statusFunil: statusPerdido,
+        qualificado: false,
+        descarteShowroom: true,
+        motivoPerdaId: motivoCatalogo.id,
+        motivoPerda: motivoCatalogo.nome,
+        dataFechamentoPerda: dataHoje,
+      })
+
+      await this.registrarHistoricoStatus(leadDescarte, null, statusPerdido, user)
+      await leadDescarte.save()
+
+      if (payload.observacao?.trim()) {
+        await InteracaoLead.create({
+          leadId: leadDescarte.id,
+          responsavelId: user.id,
+          tipo: 'visita',
+          resumo: `Descarte rápido de showroom (${motivoCatalogo.nome}): ${payload.observacao.trim()}`,
+        })
+      }
+
+      if (this.wantsJson(request)) {
+        return response.created({
+          message: `Descarte rápido de showroom registrado (${motivoCatalogo.nome}).`,
+          lead: {
+            id: leadDescarte.id,
+            nome: leadDescarte.nome,
+            telefone: leadDescarte.telefone,
+            segmento: leadDescarte.segmento,
+            statusFunil: leadDescarte.statusFunil,
+            origem: leadDescarte.origem,
+            produtoBuscado: leadDescarte.produtoBuscado,
+            categoriaProdutoId: leadDescarte.categoriaProdutoId,
+            descarteShowroom: true,
+            motivoPerdaId: leadDescarte.motivoPerdaId,
+            motivoPerda: leadDescarte.motivoPerda,
+            dataFechamentoPerda: leadDescarte.dataFechamentoPerda?.toISODate() || null,
+            clienteId: leadDescarte.clienteId,
+          },
+        })
+      }
+
+      session.flash('success', `Descarte rápido de showroom registrado (${motivoCatalogo.nome}).`)
+      return response.redirect().back()
+    }
+
+    const nomeLeadFinal = payload.nome!.trim()
 
     // Garante vínculo imediato com a Ficha do Cliente (reaproveita clienteId se informado ou busca por telefone/nome)
     let cliente: Cliente | null = null
@@ -550,9 +730,9 @@ export default class LeadsController {
         .where('isActive', true)
         .where((q) => {
           if (telefoneNormalizado) {
-            q.where('telefone', telefoneNormalizado).orWhereILike('nome', payload.nome.trim())
+            q.where('telefone', telefoneNormalizado).orWhereILike('nome', nomeLeadFinal)
           } else {
-            q.whereILike('nome', payload.nome.trim())
+            q.whereILike('nome', nomeLeadFinal)
           }
         })
         .first()
@@ -560,7 +740,7 @@ export default class LeadsController {
 
     if (!cliente) {
       cliente = await Cliente.create({
-        nome: payload.nome.trim(),
+        nome: nomeLeadFinal,
         telefone: telefoneNormalizado,
         email: payload.email || null,
         arquitetoId,
@@ -573,7 +753,7 @@ export default class LeadsController {
     const statusInicial = await this.resolverEtapaInicialPorSegmento(segmento)
 
     const lead = await Lead.create({
-      nome: payload.nome,
+      nome: nomeLeadFinal,
       telefone: telefoneNormalizado,
       email: payload.email || null,
       cidade: payload.cidade || null,
@@ -590,6 +770,7 @@ export default class LeadsController {
       clienteId: cliente.id,
       statusFunil: statusInicial,
       qualificado: false,
+      descarteShowroom: false,
     })
 
     await this.registrarHistoricoStatus(lead, null, statusInicial, user)
@@ -599,7 +780,7 @@ export default class LeadsController {
 
     if (this.wantsJson(request)) {
       return response.created({
-        message: `Lead "${payload.nome}" (${segmentoDesc}) cadastrado com sucesso!`,
+        message: `Lead "${nomeLeadFinal}" (${segmentoDesc}) cadastrado com sucesso!`,
         lead: {
           id: lead.id,
           nome: lead.nome,
@@ -616,7 +797,7 @@ export default class LeadsController {
       })
     }
 
-    session.flash('success', `Lead "${payload.nome}" (${segmentoDesc}) cadastrado com sucesso!`)
+    session.flash('success', `Lead "${nomeLeadFinal}" (${segmentoDesc}) cadastrado com sucesso!`)
     return response.redirect().back()
   }
 

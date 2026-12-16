@@ -10,6 +10,7 @@ import CompromissoAgenda from '#models/compromisso_agenda'
 import Cliente from '#models/cliente'
 import Projeto from '#models/projeto'
 import CategoriaProdutoCatalogo from '#models/categoria_produto_catalogo'
+import MotivoPerdaCatalogo from '#models/motivo_perda_catalogo'
 
 export enum SegmentoLead {
   MOVEIS_SOLTOS = 'moveis_soltos',
@@ -264,6 +265,11 @@ export default class Lead extends LeadSchema {
     foreignKey: 'categoriaProdutoId',
   })
   declare categoriaProduto: BelongsTo<typeof CategoriaProdutoCatalogo>
+
+  @belongsTo(() => MotivoPerdaCatalogo, {
+    foreignKey: 'motivoPerdaId',
+  })
+  declare motivoPerdaCatalogo: BelongsTo<typeof MotivoPerdaCatalogo>
 
   @hasOne(() => Projeto, {
     foreignKey: 'leadId',

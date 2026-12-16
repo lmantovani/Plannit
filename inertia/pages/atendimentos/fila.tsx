@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react'
-import { Head, Link, router } from '@inertiajs/react'
+import { Head, Link, router, usePage } from '@inertiajs/react'
 import AppLayout from '../../layouts/app_layout'
 import BuscaAutocomplete from '../../components/ui/BuscaAutocomplete'
+import { useSincronizarCatalogos } from '../../lib/catalogos'
 import {
   Users,
   UserCheck,
@@ -26,6 +27,11 @@ import {
   Ban,
   Calendar,
   RotateCcw,
+  Armchair,
+  Layers,
+  ExternalLink,
+  ClipboardCheck,
+  Tag,
 } from 'lucide-react'
 import clsx from 'clsx'
 
@@ -52,6 +58,23 @@ type FilaVendedorItem = {
   } | null
 }
 
+type CategoriaProdutoCatalogoItem = {
+  id: number
+  nome: string
+  slug: string
+  segmentoPadrao: 'moveis_soltos' | 'moveis_planejados' | 'ambos' | string
+  ordem?: number
+}
+
+type MotivoPerdaCatalogoItem = {
+  id: number
+  nome: string
+  slug: string
+  familia: 'sem_orcamento' | 'com_orcamento' | 'ambos' | string
+  exigeConcorrente: boolean
+  ordem?: number
+}
+
 type AtendimentoRegistroItem = {
   id: number
   data: string
@@ -73,6 +96,16 @@ type AtendimentoRegistroItem = {
   statusLabel: string
   desfecho: string | null
   desfechoLabel: string | null
+  segmento?: string | null
+  segmentoLabel?: string | null
+  categoriaProdutoId?: number | null
+  categoriaProduto?: CategoriaProdutoCatalogoItem | null
+  produtoBuscado?: string | null
+  motivoPerdaId?: number | null
+  motivoPerdaNome?: string | null
+  cadastroPendenteVendedor?: boolean
+  pendenciaResolvidaEm?: string | null
+  pendenciaResolvidaPor?: { id: number; nome: string } | null
   observacao: string | null
   iniciadoEm: string | null
   concluidoEm: string | null
@@ -81,7 +114,7 @@ type AtendimentoRegistroItem = {
   iniciadoPor: { id: number; nome: string } | null
   vendedorPulado: { id: number; nome: string } | null
   arquiteto: { id: number; nome: string; escritorio: string | null } | null
-  lead: { id: number; nome: string; statusFunil: string } | null
+  lead: { id: number; nome: string; statusFunil: string; segmento?: string } | null
 }
 
 type HistoricoEventoItem = {
@@ -132,7 +165,7 @@ type ArquitetoSimples = {
 type ClienteCatalogoItem = {
   id: number
   nome: string
-  telefone: string
+  telefone: string | null
   email: string | null
   arquitetoId: number | null
   vendedorId: number | null
@@ -152,12 +185,16 @@ type FiltrosPainel = {
 type PageProps = {
   dataHoje: string
   mesReferencia: string
+  usuarioAtualId?: number
   filtrosPainel?: FiltrosPainel
   fila: FilaVendedorItem[]
   proximoDaVez: FilaVendedorItem | null
   meuItemFila: FilaVendedorItem | null
   atendimentosEmAndamento: AtendimentoRegistroItem[]
   atendimentosConcluidosHoje: AtendimentoRegistroItem[]
+  pendenciasCadastro?: AtendimentoRegistroItem[]
+  categoriasProdutoCatalogo?: CategoriaProdutoCatalogoItem[]
+  motivosPerdaCatalogo?: MotivoPerdaCatalogoItem[]
   historicoEventos: HistoricoEventoItem[]
   metricasMes: MetricaMesVendedor[]
   vendedoresForaDaFila: VendedorSimples[]
@@ -253,12 +290,16 @@ function formatarDataBR(dataISO: string): string {
 export default function AtendimentoFilaPage({
   dataHoje,
   mesReferencia,
+  usuarioAtualId,
   filtrosPainel,
   fila,
   proximoDaVez,
   meuItemFila,
   atendimentosEmAndamento,
   atendimentosConcluidosHoje,
+  pendenciasCadastro = [],
+  categoriasProdutoCatalogo = [],
+  motivosPerdaCatalogo = [],
   historicoEventos,
   metricasMes,
   vendedoresForaDaFila,
@@ -267,6 +308,17 @@ export default function AtendimentoFilaPage({
   clientesCatalogo = [],
   permissoesFila,
 }: PageProps) {
+  useSincronizarCatalogos(['categoriasProdutoCatalogo', 'motivosPerdaCatalogo'])
+
+  const pageUser = usePage<{ user?: { id?: number; perfil?: string; isSuperuser?: boolean } }>().props
+    .user
+  const userIdEfetivo = usuarioAtualId ?? pageUser?.id ?? null
+  const canManageConfig = Boolean(
+    pageUser?.isSuperuser ||
+      pageUser?.perfil === 'diretoria' ||
+      pageUser?.perfil === 'gerente_comercial'
+  )
+
   const [activeBottomTab, setActiveBottomTab] = useState<'metricas' | 'auditoria'>('metricas')
   const [vendedorParaAdicionar, setVendedorParaAdicionar] = useState<string>('')
   const [processando, setProcessando] = useState(false)
@@ -283,13 +335,45 @@ export default function AtendimentoFilaPage({
   const [iniciarJustificativaPulo, setIniciarJustificativaPulo] = useState('')
   const [iniciarObservacao, setIniciarObservacao] = useState('')
 
-  // Modal Concluir Atendimento
+  // Modal Concluir Atendimento / Completar Cadastro Pós-Atendimento
   const [registroConcluir, setRegistroConcluir] = useState<AtendimentoRegistroItem | null>(null)
+  const [modoModalConcluir, setModoModalConcluir] = useState<'concluir' | 'completar_pendencia'>(
+    'concluir'
+  )
+  const [concluirGerarPendencia, setConcluirGerarPendencia] = useState(false)
+  const [concluirSegmento, setConcluirSegmento] = useState<'moveis_soltos' | 'moveis_planejados'>(
+    'moveis_soltos'
+  )
+  const [concluirCategoriaProdutoId, setConcluirCategoriaProdutoId] = useState('')
+  const [concluirProdutoBuscado, setConcluirProdutoBuscado] = useState('')
+  const [concluirMotivoPerdaId, setConcluirMotivoPerdaId] = useState('')
   const [concluirDesfecho, setConcluirDesfecho] = useState<string>('gerou_lead')
   const [concluirObservacao, setConcluirObservacao] = useState('')
   const [concluirCriarLead, setConcluirCriarLead] = useState(true)
   const [concluirClienteNome, setConcluirClienteNome] = useState('')
   const [concluirClienteTelefone, setConcluirClienteTelefone] = useState('')
+
+  const motivosDescarteOrdenados = useMemo(() => {
+    return [...motivosPerdaCatalogo]
+      .filter((m) => m.familia === 'sem_orcamento' || m.familia === 'ambos')
+      .sort((a, b) => {
+        const aPrio = a.familia === 'sem_orcamento' ? 0 : 1
+        const bPrio = b.familia === 'sem_orcamento' ? 0 : 1
+        if (aPrio !== bPrio) return aPrio - bPrio
+        return (a.ordem ?? 0) - (b.ordem ?? 0) || a.nome.localeCompare(b.nome)
+      })
+  }, [motivosPerdaCatalogo])
+
+  const categoriasOrdenadas = useMemo(() => {
+    return [...categoriasProdutoCatalogo].sort((a, b) => {
+      const aMatch =
+        a.segmentoPadrao === concluirSegmento ? 0 : a.segmentoPadrao === 'ambos' ? 1 : 2
+      const bMatch =
+        b.segmentoPadrao === concluirSegmento ? 0 : b.segmentoPadrao === 'ambos' ? 1 : 2
+      if (aMatch !== bMatch) return aMatch - bMatch
+      return (a.ordem ?? 0) - (b.ordem ?? 0) || a.nome.localeCompare(b.nome)
+    })
+  }, [categoriasProdutoCatalogo, concluirSegmento])
 
   // Modal Alterar Disponibilidade com Motivo
   const [statusModalItem, setStatusModalItem] = useState<FilaVendedorItem | null>(null)
@@ -646,10 +730,52 @@ export default function AtendimentoFilaPage({
   }
 
   const abrirModalConcluir = (registro: AtendimentoRegistroItem) => {
+    const isTerceiro = Boolean(userIdEfetivo && registro.vendedorId !== userIdEfetivo)
     setRegistroConcluir(registro)
+    setModoModalConcluir('concluir')
+    setConcluirGerarPendencia(isTerceiro)
+    setConcluirSegmento(
+      registro.segmento === 'moveis_planejados' ? 'moveis_planejados' : 'moveis_soltos'
+    )
+    setConcluirCategoriaProdutoId(
+      registro.categoriaProdutoId ? String(registro.categoriaProdutoId) : ''
+    )
+    setConcluirProdutoBuscado(registro.produtoBuscado || '')
+    setConcluirMotivoPerdaId(
+      registro.motivoPerdaId
+        ? String(registro.motivoPerdaId)
+        : motivosDescarteOrdenados[0]
+          ? String(motivosDescarteOrdenados[0].id)
+          : ''
+    )
     setConcluirDesfecho('gerou_lead')
     setConcluirObservacao(registro.observacao || '')
     setConcluirCriarLead(!registro.leadId && Boolean(registro.clienteNome))
+    setConcluirClienteNome(registro.clienteNome || '')
+    setConcluirClienteTelefone(registro.clienteTelefone || '')
+  }
+
+  const abrirModalCompletarPendencia = (registro: AtendimentoRegistroItem) => {
+    setRegistroConcluir(registro)
+    setModoModalConcluir('completar_pendencia')
+    setConcluirGerarPendencia(false)
+    setConcluirSegmento(
+      registro.segmento === 'moveis_planejados' ? 'moveis_planejados' : 'moveis_soltos'
+    )
+    setConcluirCategoriaProdutoId(
+      registro.categoriaProdutoId ? String(registro.categoriaProdutoId) : ''
+    )
+    setConcluirProdutoBuscado(registro.produtoBuscado || '')
+    setConcluirMotivoPerdaId(
+      registro.motivoPerdaId
+        ? String(registro.motivoPerdaId)
+        : motivosDescarteOrdenados[0]
+          ? String(motivosDescarteOrdenados[0].id)
+          : ''
+    )
+    setConcluirDesfecho('gerou_lead')
+    setConcluirObservacao(registro.observacao || '')
+    setConcluirCriarLead(!registro.leadId)
     setConcluirClienteNome(registro.clienteNome || '')
     setConcluirClienteTelefone(registro.clienteTelefone || '')
   }
@@ -658,21 +784,43 @@ export default function AtendimentoFilaPage({
     e.preventDefault()
     if (!registroConcluir) return
     setProcessando(true)
-    router.post(
-      `/atendimentos/fila/atendimentos/${registroConcluir.id}/concluir`,
-      {
-        desfecho: concluirDesfecho,
-        observacao: concluirObservacao || null,
-        criarLeadNoCrm: concluirCriarLead,
-        clienteNome: concluirClienteNome || null,
-        clienteTelefone: concluirClienteTelefone || null,
-      },
-      {
-        preserveScroll: true,
-        onSuccess: () => setRegistroConcluir(null),
-        onFinish: () => setProcessando(false),
-      }
-    )
+
+    const urlDestino =
+      modoModalConcluir === 'completar_pendencia'
+        ? `/atendimentos/fila/${registroConcluir.id}/completar-cadastro`
+        : `/atendimentos/fila/atendimentos/${registroConcluir.id}/concluir`
+
+    const bodyPayload =
+      modoModalConcluir === 'concluir' && concluirGerarPendencia
+        ? {
+            gerarPendenciaVendedor: true,
+            observacao: concluirObservacao.trim() || null,
+            clienteNome: concluirClienteNome.trim() || null,
+            clienteTelefone: concluirClienteTelefone.trim() || null,
+          }
+        : {
+            gerarPendenciaVendedor: false,
+            desfecho: concluirDesfecho,
+            segmento: concluirSegmento,
+            categoriaProdutoId: concluirCategoriaProdutoId
+              ? Number(concluirCategoriaProdutoId)
+              : null,
+            produtoBuscado: concluirProdutoBuscado.trim() || null,
+            motivoPerdaId:
+              concluirDesfecho === 'nao_evoluiu' && concluirMotivoPerdaId
+                ? Number(concluirMotivoPerdaId)
+                : null,
+            observacao: concluirObservacao.trim() || null,
+            criarLeadNoCrm: concluirDesfecho === 'nao_evoluiu' ? false : concluirCriarLead,
+            clienteNome: concluirClienteNome.trim() || null,
+            clienteTelefone: concluirClienteTelefone.trim() || null,
+          }
+
+    router.post(urlDestino, bodyPayload, {
+      preserveScroll: true,
+      onSuccess: () => setRegistroConcluir(null),
+      onFinish: () => setProcessando(false),
+    })
   }
 
   return (
@@ -698,6 +846,12 @@ export default function AtendimentoFilaPage({
               <UserCheck size={14} className="text-emerald-600" />
               Disponíveis: <strong>{disponiveisCount}</strong>
             </span>
+            {pendenciasCadastro.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-900">
+                <ClipboardCheck size={14} className="text-amber-600" />
+                Pendências cadastro: <strong>{pendenciasCadastro.length}</strong>
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-medium text-blue-800">
               <Play size={14} className="text-blue-600" />
               Em atendimento: <strong>{emAtendimentoCount}</strong>
@@ -1141,8 +1295,60 @@ export default function AtendimentoFilaPage({
             </div>
           </div>
 
-          {/* Coluna Direita (5 cols): Atendimentos em Andamento + Concluídos Hoje */}
+          {/* Coluna Direita (5 cols): Pendências Pós-Atendimento + Em Atendimento + Concluídos Hoje */}
           <div className="xl:col-span-5 space-y-5">
+            {/* Pendências de Cadastro Pós-Atendimento (Reunião 26/11) */}
+            {pendenciasCadastro.length > 0 && (
+              <div className="card overflow-hidden border-amber-300 bg-amber-50/30">
+                <div className="px-5 py-3.5 border-b border-amber-200/80 flex items-center justify-between bg-amber-50/90">
+                  <div className="flex items-center gap-2">
+                    <ClipboardCheck size={16} className="text-amber-700" />
+                    <h3 className="font-display font-semibold text-sm text-amber-950">
+                      Pendências de Cadastro Pós-Atendimento ({pendenciasCadastro.length})
+                    </h3>
+                  </div>
+                </div>
+                <div className="divide-y divide-amber-100 max-h-[280px] overflow-y-auto bg-white">
+                  {pendenciasCadastro.map((pend) => {
+                    const podeCompletar =
+                      permissoesFila.podeGerenciarOrdem || pend.vendedorId === userIdEfetivo
+                    return (
+                      <div key={pend.id} className="px-4 py-3 text-xs space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-stone-900">
+                              {pend.vendedor?.nome}
+                              {pend.clienteNome ? ` — ${pend.clienteNome}` : ' — Visitante sem nome'}
+                            </p>
+                            <p className="text-[11px] text-stone-500 mt-0.5">
+                              {pend.tipoAtendimentoLabel} · Encerrado às{' '}
+                              <strong>{formatarHora(pend.concluidoEm)}</strong>
+                              {pend.clienteTelefone ? ` · ${pend.clienteTelefone}` : ''}
+                            </p>
+                          </div>
+                          {podeCompletar && (
+                            <button
+                              type="button"
+                              onClick={() => abrirModalCompletarPendencia(pend)}
+                              className="btn-primary btn-xs shrink-0 gap-1"
+                            >
+                              <ClipboardCheck size={12} />
+                              <span>Completar</span>
+                            </button>
+                          )}
+                        </div>
+                        {pend.observacao && (
+                          <p className="text-[11px] text-stone-600 bg-stone-50 px-2.5 py-1.5 rounded-lg border border-stone-200/70">
+                            {pend.observacao}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Em Andamento */}
             <div className="card overflow-hidden">
               <div className="px-5 py-4 border-b border-stone-200/80 flex items-center justify-between bg-blue-50/40">
@@ -1260,16 +1466,43 @@ export default function AtendimentoFilaPage({
                         <span className="px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-medium">
                           {reg.tipoAtendimentoLabel}
                         </span>
-                        {reg.desfechoLabel && (
+                        {reg.segmento && (
                           <span
                             className={clsx(
-                              'px-2 py-0.5 rounded font-medium',
-                              reg.desfecho === 'nao_evoluiu'
-                                ? 'bg-red-50 text-red-700'
-                                : 'bg-emerald-50 text-emerald-700'
+                              'px-2 py-0.5 rounded font-semibold',
+                              reg.segmento === 'moveis_soltos'
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200/80'
+                                : 'bg-indigo-50 text-indigo-800 border border-indigo-200/80'
                             )}
                           >
-                            {reg.desfechoLabel}
+                            {reg.segmento === 'moveis_soltos' ? 'Móveis Soltos' : 'Móveis Planejados'}
+                          </span>
+                        )}
+                        {reg.cadastroPendenteVendedor ? (
+                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold border border-amber-300">
+                            Aguardando cadastro do vendedor
+                          </span>
+                        ) : (
+                          reg.desfechoLabel && (
+                            <span
+                              className={clsx(
+                                'px-2 py-0.5 rounded font-medium',
+                                reg.desfecho === 'nao_evoluiu'
+                                  ? 'bg-red-50 text-red-700'
+                                  : 'bg-emerald-50 text-emerald-700'
+                              )}
+                            >
+                              {reg.desfechoLabel}
+                              {reg.motivoPerdaNome ? ` · ${reg.motivoPerdaNome}` : ''}
+                            </span>
+                          )
+                        )}
+                        {(reg.categoriaProduto?.nome || reg.produtoBuscado) && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-50 text-stone-700 border border-stone-200">
+                            <Tag size={10} className="text-amber-600" />
+                            {[reg.categoriaProduto?.nome, reg.produtoBuscado]
+                              .filter(Boolean)
+                              .join(' • ')}
                           </span>
                         )}
                         {reg.foiPuloDeVez && (
@@ -1287,7 +1520,11 @@ export default function AtendimentoFilaPage({
                         )}
                         {reg.leadId && (
                           <Link
-                            href="/crm"
+                            href={
+                              reg.lead?.segmento === 'moveis_soltos'
+                                ? '/crm?quadro=moveis_soltos'
+                                : '/crm'
+                            }
                             className="px-2 py-0.5 rounded bg-primary-50 text-primary-800 hover:underline font-semibold"
                           >
                             Lead no CRM ↗
@@ -1856,146 +2093,413 @@ export default function AtendimentoFilaPage({
         </div>
       )}
 
-      {/* Modal Concluir Atendimento */}
-      {registroConcluir && (
-        <div className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between">
-              <div>
-                <h3 className="font-display font-semibold text-base text-stone-900">
-                  Concluir Atendimento — {registroConcluir.vendedor?.nome}
-                </h3>
-                <p className="text-xs text-stone-500">
-                  Ao concluir, o vendedor irá automaticamente para o final da fila de hoje.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRegistroConcluir(null)}
-                className="btn-icon"
-              >
-                <X size={18} />
-              </button>
-            </div>
+      {/* Modal Concluir Atendimento / Completar Cadastro Pós-Atendimento */}
+      {registroConcluir && (() => {
+        const isTerceiroConcluindo =
+          modoModalConcluir === 'concluir' &&
+          Boolean(userIdEfetivo && registroConcluir.vendedorId !== userIdEfetivo)
+        const modoPendenciaRapida = isTerceiroConcluindo && concluirGerarPendencia
 
-            <form
-              onSubmit={handleSubmitConcluirAtendimento}
-              autoComplete="off"
-              className="p-6 space-y-4"
-            >
-              <div>
-                <label className="label">Desfecho do Atendimento *</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {OPCOES_DESFECHO.map((op) => {
-                    const ativo = concluirDesfecho === op.value
-                    return (
-                      <button
-                        key={op.value}
-                        type="button"
-                        onClick={() => {
-                          setConcluirDesfecho(op.value)
-                          if (op.value === 'nao_evoluiu') {
-                            setConcluirCriarLead(false)
-                          }
-                        }}
-                        className={clsx(
-                          'text-left px-3 py-2 rounded-xl border transition-all',
-                          ativo
-                            ? 'bg-primary-50 border-primary-500 text-primary-950 ring-1 ring-primary-400 shadow-2xs'
-                            : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-50 hover:border-stone-300'
-                        )}
-                      >
-                        <div className="text-xs font-semibold leading-tight">{op.label}</div>
-                        <div
-                          className={clsx(
-                            'text-[11px] mt-0.5',
-                            ativo ? 'text-primary-700' : 'text-stone-500'
-                          )}
-                        >
-                          {op.desc}
-                        </div>
-                      </button>
-                    )
-                  })}
+        return (
+          <div className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+              <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between shrink-0">
+                <div>
+                  <h3 className="font-display font-semibold text-base text-stone-900">
+                    {modoModalConcluir === 'completar_pendencia'
+                      ? `Completar Cadastro — ${registroConcluir.vendedor?.nome}`
+                      : `Concluir Atendimento — ${registroConcluir.vendedor?.nome}`}
+                  </h3>
+                  <p className="text-xs text-stone-500">
+                    {modoModalConcluir === 'completar_pendencia'
+                      ? 'Informe segmento, produto e desfecho deste atendimento encerrado pela recepção.'
+                      : 'Ao concluir, o vendedor irá automaticamente para o final da fila de hoje.'}
+                  </p>
                 </div>
-              </div>
-
-              {!registroConcluir.leadId && (
-                <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-3">
-                  <label className="flex items-center gap-2.5 text-xs font-semibold text-stone-800 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={concluirCriarLead}
-                      onChange={(e) => setConcluirCriarLead(e.target.checked)}
-                      className="rounded border-stone-300 text-primary-600 focus:ring-primary-400"
-                    />
-                    <span>Criar card de Lead automaticamente no Kanban do CRM</span>
-                  </label>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="label">
-                        Nome do Cliente {concluirCriarLead ? '*' : '(Opcional)'}
-                      </label>
-                      <input
-                        type="text"
-                        name="plannit_concluir_nome"
-                        autoComplete="off"
-                        data-form-type="other"
-                        data-lpignore="true"
-                        value={concluirClienteNome}
-                        onChange={(e) => setConcluirClienteNome(e.target.value)}
-                        required={concluirCriarLead}
-                        placeholder="Nome do cliente"
-                        className="input"
-                      />
-                    </div>
-                    <div>
-                      <label className="label">Telefone / WhatsApp</label>
-                      <input
-                        type="text"
-                        name="plannit_concluir_contato"
-                        autoComplete="off"
-                        data-form-type="other"
-                        data-lpignore="true"
-                        value={concluirClienteTelefone}
-                        onChange={(e) => setConcluirClienteTelefone(e.target.value)}
-                        placeholder="(11) 99999-9999"
-                        className="input"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="label">Observações do Atendimento</label>
-                <textarea
-                  rows={3}
-                  value={concluirObservacao}
-                  onChange={(e) => setConcluirObservacao(e.target.value)}
-                  placeholder="Resumo do que o cliente procurou, ambientes ou motivo caso não tenha evoluído..."
-                  className="input"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setRegistroConcluir(null)}
-                  className="btn-secondary"
+                  className="btn-icon"
                 >
-                  Cancelar
-                </button>
-                <button type="submit" disabled={processando} className="btn-primary">
-                  <Award size={15} />
-                  <span>Concluir e Ir p/ Fim da Fila</span>
+                  <X size={18} />
                 </button>
               </div>
-            </form>
+
+              <form
+                onSubmit={handleSubmitConcluirAtendimento}
+                autoComplete="off"
+                className="p-6 space-y-4 overflow-y-auto"
+              >
+                {/* Opção de encerramento rápido por terceiro gerando pendência para o vendedor (Reunião 26/11) */}
+                {isTerceiroConcluindo && (
+                  <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-300 space-y-2">
+                    <p className="text-[11px] font-bold text-amber-950 uppercase tracking-wide">
+                      Encerramento pela Recepção / Gestão
+                    </p>
+                    <div className="grid grid-cols-1 gap-2">
+                      <label
+                        className={clsx(
+                          'flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all',
+                          concluirGerarPendencia
+                            ? 'bg-white border-amber-500 ring-1 ring-amber-300 text-stone-900'
+                            : 'bg-amber-50/40 border-amber-200 text-stone-600'
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="modo_terceiro_concluir"
+                          checked={concluirGerarPendencia}
+                          onChange={() => setConcluirGerarPendencia(true)}
+                          className="mt-0.5 text-amber-600"
+                        />
+                        <div>
+                          <span className="font-semibold">
+                            Concluir rápido e gerar pendência p/ {registroConcluir.vendedor?.nome} completar
+                          </span>
+                          <p className="text-[11px] text-stone-500 mt-0.5">
+                            Libera a fila agora e cria um alerta para o vendedor preencher segmento, produto e desfecho depois.
+                          </p>
+                        </div>
+                      </label>
+
+                      <label
+                        className={clsx(
+                          'flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all',
+                          !concluirGerarPendencia
+                            ? 'bg-white border-primary-500 ring-1 ring-primary-300 text-stone-900'
+                            : 'bg-amber-50/40 border-amber-200 text-stone-600'
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="modo_terceiro_concluir"
+                          checked={!concluirGerarPendencia}
+                          onChange={() => setConcluirGerarPendencia(false)}
+                          className="mt-0.5 text-primary-600"
+                        />
+                        <div>
+                          <span className="font-semibold">
+                            Já sei os detalhes — preencher desfecho completo agora
+                          </span>
+                          <p className="text-[11px] text-stone-500 mt-0.5">
+                            Define segmento, produto, motivo do descarte ou abre o card no CRM imediatamente.
+                          </p>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {!modoPendenciaRapida && (
+                  <>
+                    {/* Segmento do Atendimento */}
+                    <div>
+                      <label className="label">Segmento *</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConcluirSegmento('moveis_soltos')}
+                          className={clsx(
+                            'p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                            concluirSegmento === 'moveis_soltos'
+                              ? 'bg-amber-50 border-amber-500 ring-1 ring-amber-300 text-amber-950'
+                              : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                          )}
+                        >
+                          <div className="flex items-center gap-1.5 text-xs font-semibold">
+                            <Armchair size={14} className="text-amber-600" />
+                            <span>Móveis Soltos</span>
+                          </div>
+                          <p className="text-[10px] text-stone-500 mt-0.5">
+                            Quadro Móveis Soltos (showroom)
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setConcluirSegmento('moveis_planejados')}
+                          className={clsx(
+                            'p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                            concluirSegmento === 'moveis_planejados'
+                              ? 'bg-indigo-50 border-indigo-500 ring-1 ring-indigo-300 text-indigo-950'
+                              : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                          )}
+                        >
+                          <div className="flex items-center gap-1.5 text-xs font-semibold">
+                            <Layers size={14} className="text-indigo-600" />
+                            <span>Móveis Planejados</span>
+                          </div>
+                          <p className="text-[10px] text-stone-500 mt-0.5">
+                            Kanban Comercial (Briefing / 3D)
+                          </p>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Desfecho */}
+                    <div>
+                      <label className="label">Desfecho do Atendimento *</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {OPCOES_DESFECHO.map((op) => {
+                          const ativo = concluirDesfecho === op.value
+                          return (
+                            <button
+                              key={op.value}
+                              type="button"
+                              onClick={() => {
+                                setConcluirDesfecho(op.value)
+                                if (op.value === 'nao_evoluiu') {
+                                  setConcluirCriarLead(false)
+                                  if (!concluirMotivoPerdaId && motivosDescarteOrdenados[0]) {
+                                    setConcluirMotivoPerdaId(String(motivosDescarteOrdenados[0].id))
+                                  }
+                                }
+                              }}
+                              className={clsx(
+                                'text-left px-3 py-2 rounded-xl border transition-all',
+                                ativo
+                                  ? op.value === 'nao_evoluiu'
+                                    ? 'bg-rose-50 border-rose-500 text-rose-950 ring-1 ring-rose-300 shadow-2xs'
+                                    : 'bg-primary-50 border-primary-500 text-primary-950 ring-1 ring-primary-400 shadow-2xs'
+                                  : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-50 hover:border-stone-300'
+                              )}
+                            >
+                              <div className="text-xs font-semibold leading-tight">{op.label}</div>
+                              <div
+                                className={clsx(
+                                  'text-[11px] mt-0.5',
+                                  ativo
+                                    ? op.value === 'nao_evoluiu'
+                                      ? 'text-rose-700'
+                                      : 'text-primary-700'
+                                    : 'text-stone-500'
+                                )}
+                              >
+                                {op.desc}
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Motivo do Descarte (quando Não Evoluiu) */}
+                    {concluirDesfecho === 'nao_evoluiu' && (
+                      <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="label mb-0 text-rose-900">
+                            Motivo do Descarte (Catálogo) *
+                          </label>
+                          {canManageConfig && (
+                            <a
+                              href="/configuracoes?tab=motivos_perda"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-700 hover:underline"
+                            >
+                              <span>Configurar</span>
+                              <ExternalLink size={10} />
+                            </a>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          {motivosDescarteOrdenados.slice(0, 6).map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => setConcluirMotivoPerdaId(String(m.id))}
+                              className={clsx(
+                                'px-2.5 py-1.5 rounded-lg border text-left text-[11px] font-medium transition-all cursor-pointer',
+                                concluirMotivoPerdaId === String(m.id)
+                                  ? 'bg-white border-rose-500 text-rose-950 ring-1 ring-rose-300 font-semibold'
+                                  : 'bg-white/70 border-rose-200/80 text-stone-700 hover:bg-white'
+                              )}
+                            >
+                              {m.nome}
+                            </button>
+                          ))}
+                        </div>
+                        {motivosDescarteOrdenados.length > 6 && (
+                          <select
+                            required
+                            value={concluirMotivoPerdaId}
+                            onChange={(e) => setConcluirMotivoPerdaId(e.target.value)}
+                            className="input text-xs bg-white"
+                          >
+                            <option value="">Selecionar outro motivo...</option>
+                            {motivosDescarteOrdenados.map((m) => (
+                              <option key={m.id} value={String(m.id)}>
+                                {m.nome}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Categoria e Produto Buscado */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-stone-50 border border-stone-200/80">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="label mb-0">Categoria de Produto</label>
+                          {canManageConfig && (
+                            <a
+                              href="/configuracoes?tab=categorias_produto"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-700 hover:underline"
+                            >
+                              <span>Configurar</span>
+                              <ExternalLink size={10} />
+                            </a>
+                          )}
+                        </div>
+                        <BuscaAutocomplete
+                          opcoes={categoriasOrdenadas.map((c) => ({
+                            value: String(c.id),
+                            label: c.nome,
+                          }))}
+                          value={concluirCategoriaProdutoId}
+                          onChange={setConcluirCategoriaProdutoId}
+                          placeholder="Ex: Sofá, Mesa de Jantar..."
+                          textoVazio={(b) => `Nenhuma categoria para "${b}"`}
+                          tituloLimpar="Limpar categoria"
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Produto Buscado / Interesse</label>
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={concluirProdutoBuscado}
+                          onChange={(e) => setConcluirProdutoBuscado(e.target.value)}
+                          placeholder={
+                            concluirSegmento === 'moveis_soltos'
+                              ? 'Ex: Sofá M600, Mesa 180Ø...'
+                              : 'Ex: Cozinha + Suíte Master...'
+                          }
+                          className="input"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Criar Card no CRM (oculto se Não Evoluiu) */}
+                    {!registroConcluir.leadId && concluirDesfecho !== 'nao_evoluiu' && (
+                      <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-3">
+                        <label className="flex items-start gap-2.5 text-xs font-semibold text-stone-800 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={concluirCriarLead}
+                            onChange={(e) => setConcluirCriarLead(e.target.checked)}
+                            className="rounded border-stone-300 text-primary-600 focus:ring-primary-400 mt-0.5"
+                          />
+                          <div>
+                            <span>Criar card de Lead automaticamente no Kanban do CRM</span>
+                            <p className="text-[11px] font-normal text-stone-500 mt-0.5">
+                              Destino:{' '}
+                              <strong className="text-stone-800">
+                                {concluirSegmento === 'moveis_soltos'
+                                  ? 'Quadro Móveis Soltos → Atendimento Showroom'
+                                  : 'Quadro Kanban Comercial → Novo Lead (Planejados)'}
+                              </strong>
+                            </p>
+                          </div>
+                        </label>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="label">
+                              Nome do Cliente {concluirCriarLead ? '*' : '(Opcional)'}
+                            </label>
+                            <input
+                              type="text"
+                              name="plannit_concluir_nome"
+                              autoComplete="off"
+                              data-form-type="other"
+                              data-lpignore="true"
+                              value={concluirClienteNome}
+                              onChange={(e) => setConcluirClienteNome(e.target.value)}
+                              required={concluirCriarLead}
+                              placeholder="Nome do cliente"
+                              className="input"
+                            />
+                          </div>
+                          <div>
+                            <label className="label">Telefone / WhatsApp (Opcional)</label>
+                            <input
+                              type="text"
+                              name="plannit_concluir_contato"
+                              autoComplete="off"
+                              data-form-type="other"
+                              data-lpignore="true"
+                              value={concluirClienteTelefone}
+                              onChange={(e) => setConcluirClienteTelefone(e.target.value)}
+                              placeholder="(11) 99999-9999"
+                              className="input"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <div>
+                  <label className="label">Observações do Atendimento</label>
+                  <textarea
+                    rows={modoPendenciaRapida ? 2 : 3}
+                    value={concluirObservacao}
+                    onChange={(e) => setConcluirObservacao(e.target.value)}
+                    placeholder={
+                      modoPendenciaRapida
+                        ? 'Recado rápido opcional para o vendedor (ex: cliente procurou sofá no showroom)...'
+                        : 'Resumo do que o cliente procurou, ambientes ou motivo caso não tenha evoluído...'
+                    }
+                    className="input"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setRegistroConcluir(null)}
+                    className="btn-secondary"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={
+                      processando ||
+                      (!modoPendenciaRapida &&
+                        concluirDesfecho === 'nao_evoluiu' &&
+                        !concluirMotivoPerdaId)
+                    }
+                    className="btn-primary"
+                  >
+                    {modoModalConcluir === 'completar_pendencia' ? (
+                      <>
+                        <ClipboardCheck size={15} />
+                        <span>Concluir Cadastro</span>
+                      </>
+                    ) : modoPendenciaRapida ? (
+                      <>
+                        <ClipboardCheck size={15} />
+                        <span>Encerrar e Gerar Pendência</span>
+                      </>
+                    ) : (
+                      <>
+                        <Award size={15} />
+                        <span>Concluir e Ir p/ Fim da Fila</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* Modal Alterar Status de Disponibilidade */}
       {statusModalItem && (

@@ -42,6 +42,7 @@ router
     router.post('atendimentos/fila/entrar', [controllers.AtendimentosFila, 'entrarNaFila']).as('atendimentos.fila.entrar')
     router.post('atendimentos/fila/iniciar-atendimento', [controllers.AtendimentosFila, 'iniciarAtendimento']).as('atendimentos.fila.iniciar')
     router.post('atendimentos/fila/atendimentos/:id/concluir', [controllers.AtendimentosFila, 'concluirAtendimento']).as('atendimentos.fila.concluir')
+    router.post('atendimentos/fila/:id/completar-cadastro', [controllers.AtendimentosFila, 'completarCadastro']).as('atendimentos.fila.completar_cadastro')
     router.patch('atendimentos/fila/:id/status', [controllers.AtendimentosFila, 'mudarStatus']).as('atendimentos.fila.status')
     router.patch('atendimentos/fila/:id/reordenar', [controllers.AtendimentosFila, 'reordenar']).as('atendimentos.fila.reordenar')
     router.delete('atendimentos/fila/:id', [controllers.AtendimentosFila, 'removerDaFila']).as('atendimentos.fila.destroy')

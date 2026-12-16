@@ -5,8 +5,16 @@ import { DateTime } from 'luxon'
 import User, { PerfilUsuario } from '#models/user'
 import Arquiteto from '#models/arquiteto'
 import Cliente from '#models/cliente'
-import Lead, { OrigemLead, StatusFunil } from '#models/lead'
+import Lead, {
+  OrigemLead,
+  SegmentoLead,
+  SEGMENTO_LEAD_LABELS,
+  StatusFunil,
+} from '#models/lead'
 import HistoricoStatusLead from '#models/historico_status_lead'
+import KanbanEtapaCatalogo from '#models/kanban_etapa_catalogo'
+import CategoriaProdutoCatalogo from '#models/categoria_produto_catalogo'
+import MotivoPerdaCatalogo from '#models/motivo_perda_catalogo'
 import PermissionService from '#services/permission_service'
 import AtendimentoFilaVendedor, {
   StatusDisponibilidadeFila,
@@ -31,6 +39,7 @@ import {
   reordenarFilaValidator,
   iniciarAtendimentoValidator,
   concluirAtendimentoValidator,
+  completarCadastroAtendimentoValidator,
 } from '#validators/atendimento_fila'
 
 const ZONA_LOJA = 'America/Sao_Paulo'
@@ -74,6 +83,104 @@ export default class AtendimentosFilaController {
       return true
     }
     return PermissionService.hasPermission(user, 'atendimentos.reordenar_fila')
+  }
+
+  private async resolverEtapaInicialPorSegmento(
+    trx: TransactionClientContract,
+    segmento: string
+  ): Promise<string> {
+    if (segmento === SegmentoLead.MOVEIS_SOLTOS) {
+      const primeiraEtapaSoltos = await KanbanEtapaCatalogo.query({ client: trx })
+        .where('isActive', true)
+        .whereHas('quadro', (q) => q.where('slug', 'moveis_soltos').where('isActive', true))
+        .orderBy('ordem', 'asc')
+        .first()
+      return primeiraEtapaSoltos?.slug || StatusFunil.SOLTOS_ATENDIMENTO
+    }
+    return StatusFunil.NOVO_LEAD
+  }
+
+  private async criarLeadDoAtendimento(
+    trx: TransactionClientContract,
+    registro: AtendimentoRegistro,
+    user: User,
+    opts: {
+      nomeClienteFinal: string
+      telefoneClienteFinal: string
+      segmento: string
+      categoriaProdutoId: number | null
+      produtoBuscado: string | null
+      agora: DateTime
+      observacaoHistorico: string
+    }
+  ): Promise<{ lead: Lead; cliente: Cliente }> {
+    const telefoneUso = opts.telefoneClienteFinal || null
+    let cliente = registro.clienteId
+      ? await Cliente.find(registro.clienteId, { client: trx })
+      : null
+
+    if (!cliente) {
+      cliente = await Cliente.query({ client: trx })
+        .where('isActive', true)
+        .where((q) => {
+          if (telefoneUso) {
+            q.where('telefone', telefoneUso).orWhereILike('nome', opts.nomeClienteFinal)
+          } else {
+            q.whereILike('nome', opts.nomeClienteFinal)
+          }
+        })
+        .first()
+    }
+
+    if (!cliente) {
+      cliente = await Cliente.create(
+        {
+          nome: opts.nomeClienteFinal,
+          telefone: telefoneUso,
+          arquitetoId: registro.arquitetoId || null,
+          tipo: 'pessoa_fisica',
+          isActive: true,
+          cadastroAprovado: false,
+        },
+        { client: trx }
+      )
+    }
+
+    const statusInicial = await this.resolverEtapaInicialPorSegmento(trx, opts.segmento)
+
+    const lead = await Lead.create(
+      {
+        nome: opts.nomeClienteFinal,
+        telefone: telefoneUso,
+        segmento: opts.segmento,
+        categoriaProdutoId: opts.categoriaProdutoId,
+        produtoBuscado: opts.produtoBuscado,
+        origem: registro.arquitetoId ? OrigemLead.ARQUITETO : OrigemLead.SHOWROOM,
+        vendedorId: registro.vendedorId,
+        arquitetoId: registro.arquitetoId || null,
+        possuiArquiteto: Boolean(registro.arquitetoId),
+        clienteId: cliente.id,
+        statusFunil: statusInicial,
+        qualificado: false,
+        descarteShowroom: false,
+        statusAlteradoEm: opts.agora,
+      },
+      { client: trx }
+    )
+
+    await HistoricoStatusLead.create(
+      {
+        leadId: lead.id,
+        alteradoPorId: user.id,
+        statusDe: null,
+        statusPara: statusInicial,
+        tempoPermanenciaSegundos: null,
+        observacao: opts.observacaoHistorico,
+      },
+      { client: trx }
+    )
+
+    return { lead, cliente }
   }
 
   private async reorganizarPosicoes(trx: TransactionClientContract, dataISO: string) {
@@ -208,7 +315,10 @@ export default class AtendimentosFilaController {
       .preload('iniciadoPor', (q) => q.select('id', 'nome'))
       .preload('vendedorPulado', (q) => q.select('id', 'nome'))
       .preload('arquiteto', (q) => q.select('id', 'nome', 'escritorio'))
-      .preload('lead', (q) => q.select('id', 'nome', 'statusFunil'))
+      .preload('lead', (q) => q.select('id', 'nome', 'statusFunil', 'segmento'))
+      .preload('categoriaProduto', (q) => q.select('id', 'nome', 'slug', 'segmentoPadrao'))
+      .preload('motivoPerdaCatalogo', (q) => q.select('id', 'nome', 'slug', 'familia'))
+      .preload('pendenciaResolvidaPor', (q) => q.select('id', 'nome'))
       .orderBy('iniciado_em', 'desc')
 
     const atendimentosEmAndamento = atendimentosHoje.filter(
@@ -217,6 +327,33 @@ export default class AtendimentosFilaController {
     const atendimentosConcluidosHoje = atendimentosHoje.filter(
       (a) => a.status === StatusAtendimentoRegistro.CONCLUIDO
     )
+
+    const podeGerenciarOrdem = await this.podeGerenciarOrdem(user)
+    const pendenciasQuery = AtendimentoRegistro.query()
+      .where('status', StatusAtendimentoRegistro.CONCLUIDO)
+      .where('cadastro_pendente_vendedor', true)
+      .preload('vendedor', (q) => q.select('id', 'nome', 'email'))
+      .preload('iniciadoPor', (q) => q.select('id', 'nome'))
+      .preload('arquiteto', (q) => q.select('id', 'nome', 'escritorio'))
+      .preload('categoriaProduto', (q) => q.select('id', 'nome', 'slug', 'segmentoPadrao'))
+      .preload('motivoPerdaCatalogo', (q) => q.select('id', 'nome', 'slug', 'familia'))
+      .orderBy('concluido_em', 'desc')
+      .limit(50)
+
+    if (!podeGerenciarOrdem) {
+      pendenciasQuery.where('vendedor_id', user.id)
+    }
+    const pendenciasCadastro = await pendenciasQuery
+
+    const categoriasProdutoCatalogo = await CategoriaProdutoCatalogo.query()
+      .where('isActive', true)
+      .orderBy('ordem', 'asc')
+      .orderBy('nome', 'asc')
+
+    const motivosPerdaCatalogo = await MotivoPerdaCatalogo.query()
+      .where('isActive', true)
+      .orderBy('ordem', 'asc')
+      .orderBy('nome', 'asc')
 
     const historicoEventosQuery = AtendimentoHistoricoEvento.query()
       .preload('vendedor', (q) => q.select('id', 'nome'))
@@ -474,6 +611,25 @@ export default class AtendimentosFilaController {
       statusLabel: STATUS_ATENDIMENTO_LABELS[r.status] || r.status,
       desfecho: r.desfecho,
       desfechoLabel: r.desfecho ? DESFECHO_ATENDIMENTO_LABELS[r.desfecho] || r.desfecho : null,
+      segmento: r.segmento || null,
+      segmentoLabel: r.segmento ? SEGMENTO_LEAD_LABELS[r.segmento] || r.segmento : null,
+      categoriaProdutoId: r.categoriaProdutoId || null,
+      categoriaProduto: r.categoriaProduto
+        ? {
+            id: r.categoriaProduto.id,
+            nome: r.categoriaProduto.nome,
+            slug: r.categoriaProduto.slug,
+            segmentoPadrao: r.categoriaProduto.segmentoPadrao,
+          }
+        : null,
+      produtoBuscado: r.produtoBuscado || null,
+      motivoPerdaId: r.motivoPerdaId || null,
+      motivoPerdaNome: r.motivoPerdaCatalogo?.nome || null,
+      cadastroPendenteVendedor: Boolean(r.cadastroPendenteVendedor),
+      pendenciaResolvidaEm: r.pendenciaResolvidaEm ? r.pendenciaResolvidaEm.toISO() : null,
+      pendenciaResolvidaPor: r.pendenciaResolvidaPor
+        ? { id: r.pendenciaResolvidaPor.id, nome: r.pendenciaResolvidaPor.nome }
+        : null,
       observacao: r.observacao,
       iniciadoEm: r.iniciadoEm ? r.iniciadoEm.toISO() : null,
       concluidoEm: r.concluidoEm ? r.concluidoEm.toISO() : null,
@@ -486,12 +642,20 @@ export default class AtendimentosFilaController {
       arquiteto: r.arquiteto
         ? { id: r.arquiteto.id, nome: r.arquiteto.nome, escritorio: r.arquiteto.escritorio }
         : null,
-      lead: r.lead ? { id: r.lead.id, nome: r.lead.nome, statusFunil: r.lead.statusFunil } : null,
+      lead: r.lead
+        ? {
+            id: r.lead.id,
+            nome: r.lead.nome,
+            statusFunil: r.lead.statusFunil,
+            segmento: r.lead.segmento || SegmentoLead.MOVEIS_PLANEJADOS,
+          }
+        : null,
     })
 
     const props = {
       dataHoje,
       mesReferencia: periodoLabel,
+      usuarioAtualId: user.id,
       filtrosPainel: {
         periodo,
         dataRef,
@@ -505,6 +669,22 @@ export default class AtendimentosFilaController {
       meuItemFila: meuItemFila ? serializarFilaItem(meuItemFila) : null,
       atendimentosEmAndamento: atendimentosEmAndamento.map(serializarRegistro),
       atendimentosConcluidosHoje: atendimentosConcluidosHoje.map(serializarRegistro),
+      pendenciasCadastro: pendenciasCadastro.map(serializarRegistro),
+      categoriasProdutoCatalogo: categoriasProdutoCatalogo.map((c) => ({
+        id: c.id,
+        nome: c.nome,
+        slug: c.slug,
+        segmentoPadrao: c.segmentoPadrao,
+        ordem: c.ordem,
+      })),
+      motivosPerdaCatalogo: motivosPerdaCatalogo.map((mp) => ({
+        id: mp.id,
+        nome: mp.nome,
+        slug: mp.slug,
+        familia: mp.familia,
+        exigeConcorrente: Boolean(mp.exigeConcorrente),
+        ordem: mp.ordem,
+      })),
       historicoEventos: historicoEventos.map((e) => ({
         id: e.id,
         tipoEvento: e.tipoEvento,
@@ -1303,10 +1483,61 @@ export default class AtendimentosFilaController {
     }
 
     const payload = await request.validateUsing(concluirAtendimentoValidator)
+    const isTerceiro = registro.vendedorId !== user.id
+    const gerarPendencia = Boolean(payload.gerarPendenciaVendedor)
+
+    if (gerarPendencia && !isTerceiro) {
+      if (this.wantsJson(request)) {
+        return response.badRequest({
+          code: 'RN_PENDENCIA_APENAS_TERCEIRO',
+          message:
+            'A geração de pendência de cadastro só se aplica quando outro usuário encerra o atendimento no lugar do vendedor.',
+        })
+      }
+      session.flash(
+        'error',
+        'A pendência de cadastro só se aplica quando outro usuário conclui o atendimento no lugar do vendedor.'
+      )
+      return response.redirect().back()
+    }
+
+    if (!gerarPendencia && !payload.desfecho) {
+      if (this.wantsJson(request)) {
+        return response.unprocessableEntity({
+          errors: [
+            {
+              field: 'desfecho',
+              rule: 'required',
+              message: 'Informe o desfecho do atendimento.',
+            },
+          ],
+        })
+      }
+      session.flash('error', 'Informe o desfecho do atendimento.')
+      return response.redirect().back()
+    }
+
+    if (!gerarPendencia && payload.desfecho === 'nao_evoluiu' && !payload.motivoPerdaId) {
+      if (this.wantsJson(request)) {
+        return response.unprocessableEntity({
+          errors: [
+            {
+              field: 'motivoPerdaId',
+              rule: 'required',
+              message: 'Selecione o motivo do descarte quando o atendimento não evoluiu.',
+            },
+          ],
+        })
+      }
+      session.flash('error', 'Selecione o motivo do descarte quando o atendimento não evoluiu.')
+      return response.redirect().back()
+    }
+
     const nomeClienteFinal = (payload.clienteNome || registro.clienteNome || '').trim()
     const telefoneClienteFinal = (payload.clienteTelefone || registro.clienteTelefone || '').trim()
+    const segmentoFinal = payload.segmento || SegmentoLead.MOVEIS_PLANEJADOS
 
-    if (payload.criarLeadNoCrm && !nomeClienteFinal) {
+    if (!gerarPendencia && payload.criarLeadNoCrm && !nomeClienteFinal) {
       if (this.wantsJson(request)) {
         return response.badRequest({
           code: 'RN_NOME_CLIENTE_OBRIGATORIO_LEAD',
@@ -1327,73 +1558,35 @@ export default class AtendimentosFilaController {
 
       registro.useTransaction(trx)
       registro.status = StatusAtendimentoRegistro.CONCLUIDO
-      registro.desfecho = payload.desfecho
+      registro.desfecho = gerarPendencia ? null : payload.desfecho || null
+      registro.segmento = payload.segmento || (gerarPendencia ? null : segmentoFinal)
+      registro.categoriaProdutoId = payload.categoriaProdutoId ?? registro.categoriaProdutoId ?? null
+      registro.produtoBuscado = payload.produtoBuscado ?? registro.produtoBuscado ?? null
+      registro.motivoPerdaId =
+        !gerarPendencia && payload.desfecho === 'nao_evoluiu'
+          ? payload.motivoPerdaId || null
+          : null
+      registro.cadastroPendenteVendedor = gerarPendencia
       registro.observacao = payload.observacao ?? registro.observacao
       registro.concluidoEm = agora
       registro.duracaoMinutos = duracaoMinutos
       if (nomeClienteFinal) registro.clienteNome = nomeClienteFinal
       if (telefoneClienteFinal) registro.clienteTelefone = telefoneClienteFinal
 
-      if (payload.criarLeadNoCrm && nomeClienteFinal) {
-        const telefoneUso = telefoneClienteFinal || '(00) 00000-0000'
-        let cliente = registro.clienteId
-          ? await Cliente.find(registro.clienteId, { client: trx })
-          : null
-
-        if (!cliente) {
-          cliente = await Cliente.query({ client: trx })
-            .where('isActive', true)
-            .where((q) => {
-              if (telefoneClienteFinal) q.where('telefone', telefoneClienteFinal)
-              q.orWhereILike('nome', nomeClienteFinal)
-            })
-            .first()
-        }
-
-        if (!cliente) {
-          cliente = await Cliente.create(
-            {
-              nome: nomeClienteFinal,
-              telefone: telefoneUso,
-              arquitetoId: registro.arquitetoId || null,
-              tipo: 'pessoa_fisica',
-              isActive: true,
-              cadastroAprovado: false,
-            },
-            { client: trx }
-          )
-        }
-
-        const lead = await Lead.create(
-          {
-            nome: nomeClienteFinal,
-            telefone: telefoneUso,
-            origem: registro.arquitetoId ? OrigemLead.ARQUITETO : OrigemLead.SHOWROOM,
-            vendedorId: registro.vendedorId,
-            arquitetoId: registro.arquitetoId || null,
-            possuiArquiteto: Boolean(registro.arquitetoId),
-            clienteId: cliente.id,
-            statusFunil: StatusFunil.NOVO_LEAD,
-            qualificado: false,
-            statusAlteradoEm: agora,
-          },
-          { client: trx }
-        )
-
-        await HistoricoStatusLead.create(
-          {
-            leadId: lead.id,
-            alteradoPorId: user.id,
-            statusDe: null,
-            statusPara: StatusFunil.NOVO_LEAD,
-            tempoPermanenciaSegundos: null,
-            observacao: 'Lead originado pela Fila de Atendimento da Recepção.',
-          },
-          { client: trx }
-        )
-
-        registro.leadId = lead.id
-        registro.clienteId = cliente.id
+      let leadCriado: Lead | null = null
+      if (!gerarPendencia && payload.criarLeadNoCrm && nomeClienteFinal) {
+        const criado = await this.criarLeadDoAtendimento(trx, registro, user, {
+          nomeClienteFinal,
+          telefoneClienteFinal,
+          segmento: segmentoFinal,
+          categoriaProdutoId: payload.categoriaProdutoId || null,
+          produtoBuscado: payload.produtoBuscado || null,
+          agora,
+          observacaoHistorico: `Lead (${SEGMENTO_LEAD_LABELS[segmentoFinal] || segmentoFinal}) originado pela Fila de Atendimento da Recepção.`,
+        })
+        leadCriado = criado.lead
+        registro.leadId = criado.lead.id
+        registro.clienteId = criado.cliente.id
       }
 
       await registro.save()
@@ -1450,6 +1643,10 @@ export default class AtendimentosFilaController {
         posicaoNova = novaPos
       }
 
+      const detalhesConclusao = gerarPendencia
+        ? `Atendimento de ${registro.vendedor?.nome || 'Vendedor'} encerrado por ${user.nome} — pendência gerada para o vendedor completar o cadastro. Enviado para o final da fila (${posicaoNova}º lugar).`
+        : `Atendimento de ${registro.vendedor?.nome || 'Vendedor'} concluído (${DESFECHO_ATENDIMENTO_LABELS[payload.desfecho!] || payload.desfecho}). Enviado para o final da fila (${posicaoNova}º lugar).`
+
       await AtendimentoHistoricoEvento.create(
         {
           data: registro.data,
@@ -1459,13 +1656,13 @@ export default class AtendimentosFilaController {
           atendimentoRegistroId: registro.id,
           posicaoAnterior,
           posicaoNova,
-          motivo: payload.desfecho,
-          detalhes: `Atendimento de ${registro.vendedor?.nome || 'Vendedor'} concluído (${DESFECHO_ATENDIMENTO_LABELS[payload.desfecho] || payload.desfecho}). Enviado para o final da fila (${posicaoNova}º lugar).`,
+          motivo: gerarPendencia ? 'pendencia_vendedor' : payload.desfecho || null,
+          detalhes: detalhesConclusao,
         },
         { client: trx }
       )
 
-      return { registro, posicaoNova }
+      return { registro, posicaoNova, leadCriado }
     })
 
     if (this.wantsJson(request)) {
@@ -1473,13 +1670,170 @@ export default class AtendimentosFilaController {
         success: true,
         registro: resultado.registro,
         novaPosicao: resultado.posicaoNova,
+        leadCriado: resultado.leadCriado
+          ? {
+              id: resultado.leadCriado.id,
+              segmento: resultado.leadCriado.segmento,
+              statusFunil: resultado.leadCriado.statusFunil,
+            }
+          : null,
       })
     }
 
     session.flash(
       'success',
-      `Atendimento concluído! ${registro.vendedor?.nome || 'Vendedor'} foi movido para o final da fila (${resultado.posicaoNova}º lugar).`
+      gerarPendencia
+        ? `Atendimento encerrado! ${registro.vendedor?.nome || 'Vendedor'} foi para o final da fila (${resultado.posicaoNova}º) e recebeu pendência para completar o cadastro.`
+        : `Atendimento concluído! ${registro.vendedor?.nome || 'Vendedor'} foi movido para o final da fila (${resultado.posicaoNova}º lugar).`
     )
+    return response.redirect().back()
+  }
+
+  /**
+   * POST /atendimentos/fila/:id/completar-cadastro
+   * Resolve a pendência pós-atendimento gerada quando outro usuário encerrou o atendimento na fila.
+   */
+  async completarCadastro({ params, request, response, auth, session }: HttpContext) {
+    const user = auth.user!
+
+    const registro = await AtendimentoRegistro.query()
+      .where('id', params.id)
+      .preload('vendedor')
+      .first()
+
+    if (!registro) {
+      if (this.wantsJson(request)) {
+        return response.notFound({ message: 'Atendimento não encontrado.' })
+      }
+      session.flash('error', 'Atendimento não encontrado.')
+      return response.redirect().back()
+    }
+
+    const podeGerenciar = await this.podeGerenciarOrdem(user)
+    if (registro.vendedorId !== user.id && !podeGerenciar) {
+      if (this.wantsJson(request)) {
+        return response.forbidden({
+          code: 'FORBIDDEN_COMPLETAR_CADASTRO',
+          message: 'Apenas o vendedor responsável pelo atendimento ou um gestor pode completar este cadastro.',
+        })
+      }
+      session.flash(
+        'error',
+        'Apenas o vendedor responsável pelo atendimento ou um gestor pode completar este cadastro.'
+      )
+      return response.redirect().back()
+    }
+
+    if (!registro.cadastroPendenteVendedor) {
+      if (this.wantsJson(request)) {
+        return response.badRequest({
+          code: 'RN_PENDENCIA_JA_RESOLVIDA',
+          message: 'Este atendimento não possui pendência de cadastro em aberto.',
+        })
+      }
+      session.flash('error', 'Este atendimento não possui pendência de cadastro em aberto.')
+      return response.redirect().back()
+    }
+
+    const payload = await request.validateUsing(completarCadastroAtendimentoValidator)
+
+    if (payload.desfecho === 'nao_evoluiu' && !payload.motivoPerdaId) {
+      if (this.wantsJson(request)) {
+        return response.unprocessableEntity({
+          errors: [
+            {
+              field: 'motivoPerdaId',
+              rule: 'required',
+              message: 'Selecione o motivo do descarte quando o atendimento não evoluiu.',
+            },
+          ],
+        })
+      }
+      session.flash('error', 'Selecione o motivo do descarte quando o atendimento não evoluiu.')
+      return response.redirect().back()
+    }
+
+    const nomeClienteFinal = (payload.clienteNome || registro.clienteNome || '').trim()
+    const telefoneClienteFinal = (payload.clienteTelefone || registro.clienteTelefone || '').trim()
+    const segmentoFinal = payload.segmento || registro.segmento || SegmentoLead.MOVEIS_PLANEJADOS
+
+    if (payload.criarLeadNoCrm && !nomeClienteFinal) {
+      if (this.wantsJson(request)) {
+        return response.badRequest({
+          code: 'RN_NOME_CLIENTE_OBRIGATORIO_LEAD',
+          message: 'Informe o nome do cliente para gerar o card no CRM.',
+        })
+      }
+      session.flash('error', 'Informe o nome do cliente para gerar o card no CRM.')
+      return response.redirect().back()
+    }
+
+    const resultado = await db.transaction(async (trx) => {
+      const agora = DateTime.now().toUTC()
+
+      registro.useTransaction(trx)
+      registro.desfecho = payload.desfecho
+      registro.segmento = segmentoFinal
+      registro.categoriaProdutoId = payload.categoriaProdutoId ?? registro.categoriaProdutoId ?? null
+      registro.produtoBuscado = payload.produtoBuscado ?? registro.produtoBuscado ?? null
+      registro.motivoPerdaId =
+        payload.desfecho === 'nao_evoluiu' ? payload.motivoPerdaId || null : null
+      registro.observacao = payload.observacao ?? registro.observacao
+      registro.cadastroPendenteVendedor = false
+      registro.pendenciaResolvidaEm = agora
+      registro.pendenciaResolvidaPorId = user.id
+      if (nomeClienteFinal) registro.clienteNome = nomeClienteFinal
+      if (telefoneClienteFinal) registro.clienteTelefone = telefoneClienteFinal
+
+      let leadCriado: Lead | null = null
+      if (payload.criarLeadNoCrm && !registro.leadId && nomeClienteFinal) {
+        const criado = await this.criarLeadDoAtendimento(trx, registro, user, {
+          nomeClienteFinal,
+          telefoneClienteFinal,
+          segmento: segmentoFinal,
+          categoriaProdutoId: registro.categoriaProdutoId || null,
+          produtoBuscado: registro.produtoBuscado || null,
+          agora,
+          observacaoHistorico: `Lead (${SEGMENTO_LEAD_LABELS[segmentoFinal] || segmentoFinal}) cadastrado após pendência pós-atendimento da Fila.`,
+        })
+        leadCriado = criado.lead
+        registro.leadId = criado.lead.id
+        registro.clienteId = criado.cliente.id
+      }
+
+      await registro.save()
+
+      await AtendimentoHistoricoEvento.create(
+        {
+          data: registro.data,
+          tipoEvento: TipoEventoFila.PENDENCIA_CADASTRO_RESOLVIDA,
+          vendedorId: registro.vendedorId,
+          executadoPorId: user.id,
+          atendimentoRegistroId: registro.id,
+          motivo: payload.desfecho,
+          detalhes: `Pendência pós-atendimento de ${registro.vendedor?.nome || 'Vendedor'} concluída por ${user.nome} (${DESFECHO_ATENDIMENTO_LABELS[payload.desfecho] || payload.desfecho}).`,
+        },
+        { client: trx }
+      )
+
+      return { registro, leadCriado }
+    })
+
+    if (this.wantsJson(request)) {
+      return response.ok({
+        success: true,
+        registro: resultado.registro,
+        leadCriado: resultado.leadCriado
+          ? {
+              id: resultado.leadCriado.id,
+              segmento: resultado.leadCriado.segmento,
+              statusFunil: resultado.leadCriado.statusFunil,
+            }
+          : null,
+      })
+    }
+
+    session.flash('success', 'Cadastro pós-atendimento concluído com sucesso!')
     return response.redirect().back()
   }
 }
